@@ -2,18 +2,22 @@ use std::{
     collections::HashMap,
     ffi::{c_char, CStr, CString},
     ptr,
+    str::FromStr,
+    sync::Arc,
 };
 
 use serde_json::{Map, Value};
-use superposition_types::{Context, DimensionInfo, ExtendedMap, Overrides};
+use superposition_types::{
+    Config, Context, DimensionInfo, ExtendedMap, Overrides, PrefixList,
+};
 
-use crate::config::{self, MergeStrategy};
 use crate::experiment::{ExperimentConfig, ExperimentGroups, ExperimentationArgs};
 use crate::ffi::ProviderCache;
 use crate::{
-    get_applicable_variants, ConfigFormat, Experiments, FfiExperiment, JsonFormat,
-    TomlFormat,
+    config::{self, MergeStrategy},
+    format::MarkupFormat,
 };
+use crate::{get_applicable_variants, Experiments, FfiExperiment};
 
 #[no_mangle]
 pub extern "C" fn core_provider_cache_new() -> *mut ProviderCache {
@@ -34,8 +38,8 @@ pub unsafe extern "C" fn core_provider_cache_free(handle: *mut ProviderCache) {
 /// # Safety
 ///
 /// `handle` must be a valid pointer from `core_provider_cache_new`. All JSON pointer
-/// arguments must be valid null-terminated C strings. `ebuf` must be a sufficiently
-/// large buffer for error messages.
+/// arguments must be valid null-terminated C strings. `ebuf` must be valid
+/// for writes of `ebuf_len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn core_provider_cache_init_config(
     handle: *mut ProviderCache,
@@ -44,102 +48,126 @@ pub unsafe extern "C" fn core_provider_cache_init_config(
     overrides_json: *const c_char,
     dimensions_json: *const c_char,
     ebuf: *mut c_char,
+    ebuf_len: usize,
 ) {
     if handle.is_null() {
-        copy_string(ebuf, "handle is null");
+        copy_string(ebuf, ebuf_len, "handle is null");
         return;
     }
 
     let default_config = match parse_json::<Map<String, Value>>(default_config_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse default_config: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse default_config: {}", e),
+            );
             return;
         }
     };
     let contexts = match parse_json::<Vec<Context>>(contexts_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse contexts: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse contexts: {}", e));
             return;
         }
     };
     let overrides = match parse_json::<HashMap<String, Overrides>>(overrides_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse overrides: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse overrides: {}", e));
             return;
         }
     };
     let dimensions = match parse_json::<HashMap<String, DimensionInfo>>(dimensions_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse dimensions: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse dimensions: {}", e));
             return;
         }
     };
 
+    let config = Arc::new(Config {
+        default_configs: default_config.into(),
+        contexts,
+        overrides,
+        dimensions,
+    });
+
     let cache = &*handle;
-    match cache.data.lock() {
-        Ok(mut d) => {
-            d.config.default_configs = default_config.into();
-            d.config.contexts = contexts;
-            d.config.overrides = overrides;
-            d.config.dimensions = dimensions;
+    // Swap under the lock, drop the previous generation outside of it.
+    let _old = match cache.data.lock() {
+        Ok(mut d) => std::mem::replace(&mut d.config, config),
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, format!("Failed to acquire cache lock: {e}"));
+            return;
         }
-        Err(e) => copy_string(ebuf, format!("Failed to acquire cache lock: {}", e)),
-    }
+    };
 }
 
 /// # Safety
 ///
 /// `handle` must be a valid pointer from `core_provider_cache_new`. All JSON pointer
-/// arguments must be valid null-terminated C strings. `ebuf` must be a sufficiently
-/// large buffer for error messages.
+/// arguments must be valid null-terminated C strings. `ebuf` must be valid
+/// for writes of `ebuf_len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn core_provider_cache_init_experiments(
     handle: *mut ProviderCache,
     experiments_json: *const c_char,
     experiment_groups_json: *const c_char,
     ebuf: *mut c_char,
+    ebuf_len: usize,
 ) {
     if handle.is_null() {
-        copy_string(ebuf, "handle is null");
+        copy_string(ebuf, ebuf_len, "handle is null");
         return;
     }
 
     let experiments = match parse_json::<Vec<FfiExperiment>>(experiments_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse experiments: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse experiments: {}", e),
+            );
             return;
         }
     };
     let experiment_groups = match parse_json::<ExperimentGroups>(experiment_groups_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse experiment_groups: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse experiment_groups: {}", e),
+            );
             return;
         }
     };
 
+    let experiment = Arc::new(ExperimentConfig {
+        experiments,
+        experiment_groups,
+    });
+
     let cache = &*handle;
-    match cache.data.lock() {
-        Ok(mut d) => {
-            d.experiment = Some(ExperimentConfig {
-                experiments,
-                experiment_groups,
-            });
+    // Swap under the lock, drop the previous generation outside of it.
+    let _old = match cache.data.lock() {
+        Ok(mut d) => d.experiment.replace(experiment),
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, format!("Failed to acquire cache lock: {e}"));
+            return;
         }
-        Err(e) => copy_string(ebuf, format!("Failed to acquire cache lock: {}", e)),
-    }
+    };
 }
 
 /// # Safety
 ///
 /// `handle` must be a valid pointer from `core_provider_cache_new`. All non-null pointer
-/// arguments must be valid null-terminated C strings. `ebuf` must be a sufficiently
-/// large buffer for error messages. The returned pointer must be freed with `core_free_string`.
+/// arguments must be valid null-terminated C strings. `ebuf` must be valid
+/// for writes of `ebuf_len` bytes. The returned pointer must be freed with `core_free_string`.
 #[no_mangle]
 pub unsafe extern "C" fn core_provider_cache_eval_config(
     handle: *mut ProviderCache,
@@ -149,16 +177,17 @@ pub unsafe extern "C" fn core_provider_cache_eval_config(
     filter_exclude_prefixes_json: *const c_char,
     targeting_key: *const c_char,
     ebuf: *mut c_char,
+    ebuf_len: usize,
 ) -> *mut c_char {
     if handle.is_null() {
-        copy_string(ebuf, "handle is null");
+        copy_string(ebuf, ebuf_len, "handle is null");
         return ptr::null_mut();
     }
 
-    let mut query_data = match parse_json::<Map<String, Value>>(query_data_json) {
+    let query_data = match parse_json::<Map<String, Value>>(query_data_json) {
         Ok(v) => v,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse query_data: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse query_data: {}", e));
             return ptr::null_mut();
         }
     };
@@ -168,7 +197,11 @@ pub unsafe extern "C" fn core_provider_cache_eval_config(
             _ => MergeStrategy::MERGE,
         },
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse merge_strategy: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse merge_strategy: {}", e),
+            );
             return ptr::null_mut();
         }
     };
@@ -178,7 +211,11 @@ pub unsafe extern "C" fn core_provider_cache_eval_config(
         match parse_json::<Vec<String>>(filter_prefixes_json) {
             Ok(v) => Some(v),
             Err(e) => {
-                copy_string(ebuf, format!("Failed to parse filter_prefixes: {}", e));
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse filter_prefixes: {}", e),
+                );
                 return ptr::null_mut();
             }
         }
@@ -193,6 +230,7 @@ pub unsafe extern "C" fn core_provider_cache_eval_config(
                 Err(e) => {
                     copy_string(
                         ebuf,
+                        ebuf_len,
                         format!("Failed to parse filter_exclude_prefixes: {}", e),
                     );
                     return ptr::null_mut();
@@ -210,47 +248,25 @@ pub unsafe extern "C" fn core_provider_cache_eval_config(
     };
 
     let cache = &*handle;
-    let data = match cache.data.lock() {
-        Ok(d) => d,
-        Err(e) => {
-            copy_string(ebuf, format!("Failed to acquire cache lock: {}", e));
-            return ptr::null_mut();
-        }
-    };
-
-    if let Some(ref experiment_config) = data.experiment {
-        if (!experiment_config.experiments.is_empty()
-            || !experiment_config.experiment_groups.is_empty())
-            && tkey.as_ref().is_some_and(|key| !key.is_empty())
-        {
-            let variants = get_applicable_variants(
-                &data.config.dimensions,
-                experiment_config.experiments.clone(),
-                &experiment_config.experiment_groups,
-                query_data.clone(),
-                tkey.as_deref().unwrap_or(""),
-                filter_prefixes.clone(),
-                filter_exclude_prefixes.clone(),
-            );
-            query_data.insert("variantIds".to_string(), variants.into());
-        }
-    }
-
-    let config = data.config.clone();
-    let result = config::eval(
-        config.default_configs,
-        &config.contexts,
-        &config.overrides,
-        &config.dimensions,
+    let result = match cache.eval_config_inner(
         query_data,
         merge_strategy,
         filter_prefixes,
         filter_exclude_prefixes,
-    );
+        tkey.as_deref(),
+    ) {
+        Ok(result) => result,
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, e);
+            return ptr::null_mut();
+        }
+    };
+
+    // Serialise off-lock: the snapshot is already detached from the cache.
     match serde_json::to_string(&result) {
         Ok(json_str) => string_to_c_str(json_str),
         Err(e) => {
-            copy_string(ebuf, format!("Failed to serialize result: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to serialize result: {e}"));
             ptr::null_mut()
         }
     }
@@ -274,22 +290,280 @@ fn parse_json<T: serde::de::DeserializeOwned>(s: *const c_char) -> Result<T, Str
     serde_json::from_str(&json_str).map_err(|e| format!("Invalid JSON: {}", e))
 }
 
+/// Parse an optional JSON argument: a null pointer means `None`, otherwise parse as `T`.
+fn parse_optional_json<T: serde::de::DeserializeOwned>(
+    s: *const c_char,
+) -> Result<Option<T>, String> {
+    if s.is_null() {
+        Ok(None)
+    } else {
+        parse_json::<T>(s).map(Some)
+    }
+}
+
 fn string_to_c_str(s: String) -> *mut c_char {
     CString::new(s).unwrap().into_raw()
 }
 
-unsafe fn copy_string(to: *mut c_char, from: impl AsRef<str>) {
+/// Writes `from` as a NUL-terminated string into `to`, truncating on a char boundary to fit `to_len`.
+unsafe fn copy_string(to: *mut c_char, to_len: usize, from: impl AsRef<str>) {
+    if to.is_null() || to_len == 0 {
+        return;
+    }
     let from = from.as_ref();
-    let cstr = CString::new(from).unwrap();
-    let src = cstr.as_ptr();
-    // REVIEW Truncate to 256 chars?
-    ptr::copy_nonoverlapping(src, to, from.len() + 1 /*+1 for null byte.*/);
+    let mut len = from.len().min(to_len - 1);
+    while !from.is_char_boundary(len) {
+        len -= 1;
+    }
+    ptr::copy_nonoverlapping(from.as_ptr().cast(), to, len);
+    to.add(len).write(0);
+}
+
+/// Filter the cache's stored config by dimension data / prefixes, returning the filtered Config as
+/// JSON. Mirrors the UniFFI `ProviderCache::filter_config`.
+///
+/// # Safety
+///
+/// `handle` must be a valid pointer from `core_provider_cache_new`. `dimension_data_json`,
+/// `prefix_json` and `exclude_prefix_json` are each nullable (null means "no filter"). `ebuf` must be
+/// valid for writes of `ebuf_len` bytes.
+///
+/// # Memory Management
+/// Caller must free the returned string using `core_free_string`.
+#[no_mangle]
+pub unsafe extern "C" fn core_provider_cache_filter_config(
+    handle: *mut ProviderCache,
+    dimension_data_json: *const c_char,
+    prefix_json: *const c_char,
+    exclude_prefix_json: *const c_char,
+    ebuf: *mut c_char,
+    ebuf_len: usize,
+) -> *mut c_char {
+    if handle.is_null() {
+        copy_string(ebuf, ebuf_len, "handle is null");
+        return ptr::null_mut();
+    }
+
+    let dimension_data =
+        match parse_optional_json::<Map<String, Value>>(dimension_data_json) {
+            Ok(v) => v,
+            Err(e) => {
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse dimension_data: {}", e),
+                );
+                return ptr::null_mut();
+            }
+        };
+    let prefix = match parse_optional_json::<Vec<String>>(prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, format!("Failed to parse prefix: {}", e));
+            return ptr::null_mut();
+        }
+    };
+    let exclude_prefix = match parse_optional_json::<Vec<String>>(exclude_prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse exclude_prefix: {}", e),
+            );
+            return ptr::null_mut();
+        }
+    };
+
+    let cache = &*handle;
+    match cache.filter_config_inner(dimension_data, prefix, exclude_prefix) {
+        Ok(config) => match serde_json::to_string(&config) {
+            Ok(json_str) => string_to_c_str(json_str),
+            Err(e) => {
+                copy_string(ebuf, ebuf_len, format!("Failed to serialize result: {}", e));
+                ptr::null_mut()
+            }
+        },
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, e);
+            ptr::null_mut()
+        }
+    }
+}
+
+/// Filter the cache's stored experiments by dimension data / prefixes, returning the filtered
+/// ExperimentConfig as JSON. `partial_apply` selects candidate (true) vs matching (false) semantics.
+/// Mirrors the UniFFI `ProviderCache::filter_experiment`.
+///
+/// # Safety
+///
+/// See `core_provider_cache_filter_config`. Additionally requires experiments to have been loaded via
+/// `core_provider_cache_init_experiments`.
+///
+/// # Memory Management
+/// Caller must free the returned string using `core_free_string`.
+#[no_mangle]
+pub unsafe extern "C" fn core_provider_cache_filter_experiment_config(
+    handle: *mut ProviderCache,
+    dimension_data_json: *const c_char,
+    prefix_json: *const c_char,
+    exclude_prefix_json: *const c_char,
+    partial_apply: bool,
+    ebuf: *mut c_char,
+    ebuf_len: usize,
+) -> *mut c_char {
+    if handle.is_null() {
+        copy_string(ebuf, ebuf_len, "handle is null");
+        return ptr::null_mut();
+    }
+
+    let dimension_data =
+        match parse_optional_json::<Map<String, Value>>(dimension_data_json) {
+            Ok(v) => v.unwrap_or_default(),
+            Err(e) => {
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse dimension_data: {}", e),
+                );
+                return ptr::null_mut();
+            }
+        };
+    let prefix = match parse_optional_json::<Vec<String>>(prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, format!("Failed to parse prefix: {}", e));
+            return ptr::null_mut();
+        }
+    };
+    let exclude_prefix = match parse_optional_json::<Vec<String>>(exclude_prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse exclude_prefix: {}", e),
+            );
+            return ptr::null_mut();
+        }
+    };
+
+    let cache = &*handle;
+    match cache.filter_experiment_config_inner(
+        &dimension_data,
+        prefix,
+        exclude_prefix,
+        partial_apply,
+    ) {
+        Ok(exp_config) => match serde_json::to_string(&exp_config) {
+            Ok(json_str) => string_to_c_str(json_str),
+            Err(e) => {
+                copy_string(ebuf, ebuf_len, format!("Failed to serialize result: {}", e));
+                ptr::null_mut()
+            }
+        },
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, e);
+            ptr::null_mut()
+        }
+    }
+}
+
+/// Get the applicable experiment variant IDs from the cache's stored experiments, returning a JSON
+/// array of strings. Mirrors the UniFFI `ProviderCache::get_applicable_variants`.
+///
+/// # Safety
+///
+/// See `core_provider_cache_filter_experiment_config`. `targeting_key` is nullable (null means an empty
+/// identifier).
+///
+/// # Memory Management
+/// Caller must free the returned string using `core_free_string`.
+#[no_mangle]
+pub unsafe extern "C" fn core_provider_cache_get_applicable_variants(
+    handle: *mut ProviderCache,
+    dimension_data_json: *const c_char,
+    prefix_json: *const c_char,
+    exclude_prefix_json: *const c_char,
+    targeting_key: *const c_char,
+    ebuf: *mut c_char,
+    ebuf_len: usize,
+) -> *mut c_char {
+    if handle.is_null() {
+        copy_string(ebuf, ebuf_len, "handle is null");
+        return ptr::null_mut();
+    }
+
+    let dimension_data =
+        match parse_optional_json::<Map<String, Value>>(dimension_data_json) {
+            Ok(v) => v.unwrap_or_default(),
+            Err(e) => {
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse dimension_data: {}", e),
+                );
+                return ptr::null_mut();
+            }
+        };
+    let prefix = match parse_optional_json::<Vec<String>>(prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, format!("Failed to parse prefix: {}", e));
+            return ptr::null_mut();
+        }
+    };
+    let exclude_prefix = match parse_optional_json::<Vec<String>>(exclude_prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse exclude_prefix: {}", e),
+            );
+            return ptr::null_mut();
+        }
+    };
+    let targeting_key = if targeting_key.is_null() {
+        String::new()
+    } else {
+        match c_str_to_string(targeting_key) {
+            Ok(s) => s,
+            Err(e) => {
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Invalid UTF-8 in targeting_key: {}", e),
+                );
+                return ptr::null_mut();
+            }
+        }
+    };
+
+    let cache = &*handle;
+    match cache.get_applicable_variants_inner(
+        dimension_data,
+        prefix,
+        exclude_prefix,
+        &targeting_key,
+    ) {
+        Ok(variants) => match serde_json::to_string(&variants) {
+            Ok(json_str) => string_to_c_str(json_str),
+            Err(e) => {
+                copy_string(ebuf, ebuf_len, format!("Failed to serialize result: {}", e));
+                ptr::null_mut()
+            }
+        },
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, e);
+            ptr::null_mut()
+        }
+    }
 }
 
 /// # Safety
 ///
-/// Caller ensures that `ebuf` is a sufficiently long buffer to store the
-/// error message.
+/// `ebuf` must be valid for writes of `ebuf_len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn core_get_resolved_config(
     default_config_json: *const c_char,
@@ -302,6 +576,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
     filter_exclude_prefixes_json: *const c_char,
     experimentation_json: *const c_char,
     ebuf: *mut c_char,
+    ebuf_len: usize,
 ) -> *mut c_char {
     // Parameter validation
     if default_config_json.is_null()
@@ -311,7 +586,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
         || query_data_json.is_null()
         || merge_strategy_str.is_null()
     {
-        copy_string(ebuf, "Null pointer provided in required value");
+        copy_string(ebuf, ebuf_len, "Null pointer provided in required value");
         return ptr::null_mut();
     }
 
@@ -319,7 +594,11 @@ pub unsafe extern "C" fn core_get_resolved_config(
     let default_config = match parse_json::<Map<String, Value>>(default_config_json) {
         Ok(config) => ExtendedMap::from(config),
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse default_config: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse default_config: {}", e),
+            );
             return ptr::null_mut();
         }
     };
@@ -327,7 +606,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
     let contexts = match parse_json::<Vec<Context>>(contexts_json) {
         Ok(contexts) => contexts,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse contexts: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse contexts: {}", e));
             return ptr::null_mut();
         }
     };
@@ -335,7 +614,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
     let overrides = match parse_json::<HashMap<String, Overrides>>(overrides_json) {
         Ok(overrides) => overrides,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse overrides: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse overrides: {}", e));
             return ptr::null_mut();
         }
     };
@@ -343,7 +622,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
     let mut query_data = match parse_json::<Map<String, Value>>(query_data_json) {
         Ok(data) => data,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse query_data: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse query_data: {}", e));
             return ptr::null_mut();
         }
     };
@@ -355,7 +634,11 @@ pub unsafe extern "C" fn core_get_resolved_config(
             _ => MergeStrategy::default(),
         },
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse merge_strategy: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse merge_strategy: {}", e),
+            );
             return ptr::null_mut();
         }
     };
@@ -365,7 +648,11 @@ pub unsafe extern "C" fn core_get_resolved_config(
         match parse_json::<Vec<String>>(filter_prefixes_json) {
             Ok(prefixes) => Some(prefixes),
             Err(e) => {
-                copy_string(ebuf, format!("Failed to parse filter_prefixes: {}", e));
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse filter_prefixes: {}", e),
+                );
                 return ptr::null_mut();
             }
         }
@@ -380,6 +667,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
                 Err(e) => {
                     copy_string(
                         ebuf,
+                        ebuf_len,
                         format!("Failed to parse filter_exclude_prefixes: {}", e),
                     );
                     return ptr::null_mut();
@@ -393,7 +681,11 @@ pub unsafe extern "C" fn core_get_resolved_config(
         match parse_json::<ExperimentationArgs>(experimentation_json) {
             Ok(exp_args) => Some(exp_args),
             Err(e) => {
-                copy_string(ebuf, format!("Failed to parse experimentation: {}", e));
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse experimentation: {}", e),
+                );
                 return ptr::null_mut();
             }
         }
@@ -402,7 +694,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
     let dimensions = match parse_json::<HashMap<String, DimensionInfo>>(dimensions) {
         Ok(dimensions) => dimensions,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse dimensions: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse dimensions: {}", e));
             return ptr::null_mut();
         }
     };
@@ -423,12 +715,16 @@ pub unsafe extern "C" fn core_get_resolved_config(
         query_data.insert("variantIds".to_string(), variants.into());
     }
 
+    let config = Config {
+        default_configs: default_config,
+        contexts,
+        overrides,
+        dimensions,
+    };
+
     // Call pure config resolution logic
-    let result = config::eval(
-        default_config,
-        &contexts,
-        &overrides,
-        &dimensions,
+    let result = config::eval_config(
+        config,
         query_data,
         merge_strategy,
         filter_prefixes,
@@ -437,7 +733,7 @@ pub unsafe extern "C" fn core_get_resolved_config(
     match serde_json::to_string(&result) {
         Ok(json_str) => string_to_c_str(json_str),
         Err(e) => {
-            copy_string(ebuf, format!("Failed to serialize result: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to serialize result: {}", e));
             ptr::null_mut()
         }
     }
@@ -465,8 +761,7 @@ pub unsafe extern "C" fn core_free_string(s: *mut c_char) {
 
 /// # Safety
 ///
-/// Caller ensures that `ebuf` is a sufficiently long buffer to store the
-/// error message.
+/// `ebuf` must be valid for writes of `ebuf_len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn core_get_applicable_variants(
     experiments_json: *const c_char,
@@ -477,16 +772,21 @@ pub unsafe extern "C" fn core_get_applicable_variants(
     filter_prefixes_json: *const c_char,
     filter_exclude_prefixes_json: *const c_char,
     ebuf: *mut c_char,
+    ebuf_len: usize,
 ) -> *mut c_char {
     if experiments_json.is_null() || query_data_json.is_null() || dimensions.is_null() {
-        copy_string(ebuf, "Null pointer provided");
+        copy_string(ebuf, ebuf_len, "Null pointer provided");
         return ptr::null_mut();
     }
 
     let experiments = match parse_json::<Experiments>(experiments_json) {
         Ok(experiments) => experiments,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse experiments: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse experiments: {}", e),
+            );
             return ptr::null_mut();
         }
     };
@@ -494,7 +794,11 @@ pub unsafe extern "C" fn core_get_applicable_variants(
     let experiment_groups = match parse_json::<ExperimentGroups>(experiment_groups_json) {
         Ok(groups) => groups,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse experiment_groups: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse experiment_groups: {}", e),
+            );
             return ptr::null_mut();
         }
     };
@@ -502,7 +806,7 @@ pub unsafe extern "C" fn core_get_applicable_variants(
     let query_data = match parse_json::<Map<String, Value>>(query_data_json) {
         Ok(data) => data,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse query_data: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse query_data: {}", e));
             return ptr::null_mut();
         }
     };
@@ -510,7 +814,7 @@ pub unsafe extern "C" fn core_get_applicable_variants(
     let dimensions = match parse_json::<HashMap<String, DimensionInfo>>(dimensions) {
         Ok(dimensions) => dimensions,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse dimensions: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse dimensions: {}", e));
             return ptr::null_mut();
         }
     };
@@ -521,7 +825,11 @@ pub unsafe extern "C" fn core_get_applicable_variants(
         match parse_json::<Vec<String>>(filter_prefixes_json) {
             Ok(prefixes) => Some(prefixes),
             Err(e) => {
-                copy_string(ebuf, format!("Failed to parse filter_prefixes: {}", e));
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse filter_prefixes: {}", e),
+                );
                 return ptr::null_mut();
             }
         }
@@ -536,6 +844,7 @@ pub unsafe extern "C" fn core_get_applicable_variants(
                 Err(e) => {
                     copy_string(
                         ebuf,
+                        ebuf_len,
                         format!("Failed to parse filter_exclude_prefixes: {}", e),
                     );
                     return ptr::null_mut();
@@ -546,7 +855,7 @@ pub unsafe extern "C" fn core_get_applicable_variants(
     let identifier = match c_str_to_string(identifier) {
         Ok(id) => id,
         Err(e) => {
-            copy_string(ebuf, format!("Failed to parse identifier: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to parse identifier: {}", e));
             return ptr::null_mut();
         }
     };
@@ -564,128 +873,140 @@ pub unsafe extern "C" fn core_get_applicable_variants(
     match serde_json::to_string(&result) {
         Ok(json_str) => string_to_c_str(json_str),
         Err(e) => {
-            copy_string(ebuf, format!("Failed to serialize result: {}", e));
+            copy_string(ebuf, ebuf_len, format!("Failed to serialize result: {}", e));
             ptr::null_mut()
         }
     }
 }
 
-/// Parse TOML configuration and return JSON representation of Config type
+/// Parse a config file (JSON or TOML) and filter it by dimension data / prefixes in one step,
+/// returning the filtered Config as JSON.
+///
+/// Mirrors the UniFFI `ffi_parse_config_file_with_filters`; the JS file data source uses this to
+/// honour context and prefix filtering at parse time (matching the Python/Java file sources).
 ///
 /// # Safety
 ///
-/// Caller ensures that `toml_content` is a valid null-terminated C string and `ebuf` is
-/// a sufficiently long buffer (2048 bytes minimum) to store error messages.
-///
-/// # Arguments
-/// * `toml_content` - C string containing TOML configuration
-/// * `ebuf` - Error buffer (2048 bytes) for error messages
-///
-/// # Returns
-/// * Success: JSON string matching the Config type structure with keys:
-///   - "contexts": array of context objects with id, condition, priority, weight, override_with_keys
-///   - "overrides": object mapping override IDs to override key-value pairs
-///   - "default_configs": object with configuration key-value pairs
-///   - "dimensions": object mapping dimension names to dimension info (schema, position, etc.)
-/// * Failure: NULL pointer, error written to ebuf
+/// `file_content` and `format` must be valid null-terminated C strings. `dimension_data_json`,
+/// `prefix_json` and `exclude_prefix_json` are each nullable (a null pointer means "no filter").
+/// `ebuf` must be valid for writes of `ebuf_len` bytes.
 ///
 /// # Memory Management
-/// Caller must free the returned string using core_free_string()
+/// Caller must free the returned string using `core_free_string`.
 #[no_mangle]
-pub unsafe extern "C" fn core_parse_toml_config(
-    toml_content: *const c_char,
+pub unsafe extern "C" fn core_parse_config_file_with_filters(
+    file_content: *const c_char,
+    format: *const c_char,
+    dimension_data_json: *const c_char,
+    prefix_json: *const c_char,
+    exclude_prefix_json: *const c_char,
     ebuf: *mut c_char,
+    ebuf_len: usize,
 ) -> *mut c_char {
-    // Null pointer check
-    if toml_content.is_null() {
-        copy_string(ebuf, "toml_content is null");
-        return ptr::null_mut();
-    }
-
-    // Convert C string to Rust string
-    let toml_str = match c_str_to_string(toml_content) {
+    let file_content = match c_str_to_string(file_content) {
         Ok(s) => s,
         Err(e) => {
-            copy_string(ebuf, format!("Invalid UTF-8 in toml_content: {}", e));
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Invalid UTF-8 in file_content: {}", e),
+            );
             return ptr::null_mut();
         }
     };
-
-    // Parse TOML
-    let parsed = match TomlFormat::parse_config(&toml_str) {
-        Ok(p) => p,
+    let format = match c_str_to_string(format) {
+        Ok(s) => s,
         Err(e) => {
-            copy_string(ebuf, e.to_string());
+            copy_string(ebuf, ebuf_len, format!("Invalid UTF-8 in format: {}", e));
+            return ptr::null_mut();
+        }
+    };
+    let format = match MarkupFormat::from_str(&format) {
+        Ok(format) => format,
+        Err(e) => {
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Invalid format '{}': {}", format, e),
+            );
             return ptr::null_mut();
         }
     };
 
-    // Serialize the Config directly to JSON (consistent with other FFI functions)
-    match serde_json::to_string(&parsed) {
+    // Dimension data comes through as a JSON object of real values (like query data elsewhere).
+    let dimension_data =
+        match parse_optional_json::<Map<String, Value>>(dimension_data_json) {
+            Ok(v) => v,
+            Err(e) => {
+                copy_string(
+                    ebuf,
+                    ebuf_len,
+                    format!("Failed to parse dimension_data: {}", e),
+                );
+                return ptr::null_mut();
+            }
+        };
+    let prefix = match parse_optional_json::<Vec<String>>(prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, format!("Failed to parse prefix: {}", e));
+            return ptr::null_mut();
+        }
+    };
+    let exclude_prefix = match parse_optional_json::<Vec<String>>(exclude_prefix_json) {
+        Ok(v) => v,
+        Err(e) => {
+            copy_string(
+                ebuf,
+                ebuf_len,
+                format!("Failed to parse exclude_prefix: {}", e),
+            );
+            return ptr::null_mut();
+        }
+    };
+
+    let prefix_list = prefix.map(PrefixList::from_iter);
+    let exclude_prefix_list = exclude_prefix.map(PrefixList::from_iter);
+
+    let filtered = match crate::parse_config_file_with_filters(
+        &file_content,
+        format,
+        dimension_data,
+        prefix_list.as_ref(),
+        exclude_prefix_list.as_ref(),
+    ) {
+        Ok(c) => c,
+        Err(e) => {
+            copy_string(ebuf, ebuf_len, e.to_string());
+            return ptr::null_mut();
+        }
+    };
+
+    match serde_json::to_string(&filtered) {
         Ok(json_str) => string_to_c_str(json_str),
         Err(e) => {
-            copy_string(ebuf, format!("JSON serialization error: {}", e));
+            copy_string(ebuf, ebuf_len, format!("JSON serialization error: {}", e));
             ptr::null_mut()
         }
     }
 }
 
-/// Parse JSON configuration and return JSON representation of Config type
-///
-/// # Safety
-///
-/// Caller ensures that `json_content` is a valid null-terminated C string and `ebuf` is
-/// a sufficiently long buffer (2048 bytes minimum) to store error messages.
-///
-/// # Arguments
-/// * `json_content` - C string containing JSON configuration
-/// * `ebuf` - Error buffer (2048 bytes) for error messages
-///
-/// # Returns
-/// * Success: JSON string matching the Config type structure with keys:
-///   - "contexts": array of context objects with id, condition, priority, weight, override_with_keys
-///   - "overrides": object mapping override IDs to override key-value pairs
-///   - "default_configs": object with configuration key-value pairs
-///   - "dimensions": object mapping dimension names to dimension info (schema, position, etc.)
-/// * Failure: NULL pointer, error written to ebuf
-///
-/// # Memory Management
-/// Caller must free the returned string using core_free_string()
-#[no_mangle]
-pub unsafe extern "C" fn core_parse_json_config(
-    json_content: *const c_char,
-    ebuf: *mut c_char,
-) -> *mut c_char {
-    // Null pointer check
-    if json_content.is_null() {
-        copy_string(ebuf, "json_content is null");
-        return ptr::null_mut();
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn copied(from: &str, len: usize) -> Vec<u8> {
+        let mut buf = [0x7f_u8; 8];
+        unsafe { copy_string(buf.as_mut_ptr().cast(), len, from) };
+        assert!(buf[len..].iter().all(|b| *b == 0x7f));
+        buf[..len].to_vec()
     }
 
-    // Convert C string to Rust string
-    let json_str = match c_str_to_string(json_content) {
-        Ok(s) => s,
-        Err(e) => {
-            copy_string(ebuf, format!("Invalid UTF-8 in json_content: {}", e));
-            return ptr::null_mut();
-        }
-    };
-
-    // Parse JSON config
-    let parsed = match JsonFormat::parse_config(&json_str) {
-        Ok(p) => p,
-        Err(e) => {
-            copy_string(ebuf, e.to_string());
-            return ptr::null_mut();
-        }
-    };
-
-    // Serialize the Config directly to JSON (consistent with other FFI functions)
-    match serde_json::to_string(&parsed) {
-        Ok(json_str) => string_to_c_str(json_str),
-        Err(e) => {
-            copy_string(ebuf, format!("JSON serialization error: {}", e));
-            ptr::null_mut()
-        }
+    #[test]
+    fn copy_string_stays_within_buffer() {
+        assert_eq!(copied("abc", 4), b"abc\0");
+        assert_eq!(copied("abcdef", 4), b"abc\0");
+        assert_eq!(copied("ab\u{e9}", 4), b"ab\0\x7f");
+        assert_eq!(copied("abc", 0), b"");
     }
 }

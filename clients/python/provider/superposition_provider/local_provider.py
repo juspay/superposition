@@ -676,7 +676,7 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
             logger.debug("LocalResolutionProvider: ignoring if_modified_since for experiments, always returning cached data")
 
         return FetchResponse.data(ExperimentData(
-            data=self.ffi_cache.filter_experiment(context, prefix_filter, exclude_prefix_filter, False),
+            data=self.ffi_cache.filter_experiment_config(context, prefix_filter, exclude_prefix_filter, False),
             fetched_at=self.cached_experiments.fetched_at,
         ))
 
@@ -698,7 +698,7 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
             logger.debug("LocalResolutionProvider: ignoring if_modified_since for experiments, always returning cached data")
 
         return FetchResponse.data(ExperimentData(
-            data=self.ffi_cache.filter_experiment(context, prefix_filter, exclude_prefix_filter, True),
+            data=self.ffi_cache.filter_experiment_config(context, prefix_filter, exclude_prefix_filter, True),
             fetched_at=self.cached_experiments.fetched_at,
         ))
 

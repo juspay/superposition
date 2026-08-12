@@ -7,6 +7,11 @@ import { Buffer } from "buffer";
 
 const ERROR_BUFFER_SIZE = 2048;
 
+export enum MarkupFormat {
+    TOML = "TOML",
+    JSON = "JSON",
+}
+
 export interface ResolverLogger {
     debug(...args: unknown[]): void;
 }
@@ -30,19 +35,16 @@ export class NativeResolver {
             }
 
             this.lib.core_get_resolved_config = this.lib.func(
-                "OwnedStr core_get_resolved_config(const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*)",
+                "OwnedStr core_get_resolved_config(const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, const char*, size_t)",
             );
             this.lib.core_get_applicable_variants = this.lib.func(
-                "OwnedStr core_get_applicable_variants(const char*, const char*, const char*, const char*, const char*, const char*, const char*, char*)",
+                "OwnedStr core_get_applicable_variants(const char*, const char*, const char*, const char*, const char*, const char*, const char*, char*, size_t)",
             );
             this.lib.core_test_connection = this.lib.func(
                 "int core_test_connection()",
             );
-            this.lib.core_parse_toml_config = this.lib.func(
-                "OwnedStr core_parse_toml_config(const char*, char*)",
-            );
-            this.lib.core_parse_json_config = this.lib.func(
-                "OwnedStr core_parse_json_config(const char*, char*)",
+            this.lib.core_parse_config_file_with_filters = this.lib.func(
+                "OwnedStr core_parse_config_file_with_filters(const char*, const char*, const OwnedStr, const char*, const char*, char*, size_t)",
             );
             this.lib.core_provider_cache_new = this.lib.func(
                 "void* core_provider_cache_new()",
@@ -51,13 +53,13 @@ export class NativeResolver {
                 "void core_provider_cache_free(void*)",
             );
             this.lib.core_provider_cache_init_config = this.lib.func(
-                "void core_provider_cache_init_config(void*, const char*, const char*, const char*, const char*, char*)",
+                "void core_provider_cache_init_config(void*, const char*, const char*, const char*, const char*, char*, size_t)",
             );
             this.lib.core_provider_cache_init_experiments = this.lib.func(
-                "void core_provider_cache_init_experiments(void*, const char*, const char*, char*)",
+                "void core_provider_cache_init_experiments(void*, const char*, const char*, char*, size_t)",
             );
             this.lib.core_provider_cache_eval_config = this.lib.func(
-                "OwnedStr core_provider_cache_eval_config(void*, const char*, const char*, const char*, const char*, const char*, char*)",
+                "OwnedStr core_provider_cache_eval_config(void*, const char*, const char*, const char*, const char*, const char*, char*, size_t)",
             );
 
             this.isAvailable = true;
@@ -135,8 +137,7 @@ export class NativeResolver {
             mergeStrategy,
             filterPrefixes,
             experimentCount: experimentation?.experiments?.length,
-            experimentGroupCount:
-                experimentation?.experiment_groups?.length,
+            experimentGroupCount: experimentation?.experiment_groups?.length,
             targetingKey: experimentation?.targetingKey,
         });
 
@@ -188,6 +189,7 @@ export class NativeResolver {
             filterExcludePrefixesJson,
             experimentationJson,
             ebuf,
+            ebuf.length,
         );
 
         console.log("🔧 FFI call completed, result:", result);
@@ -261,6 +263,7 @@ export class NativeResolver {
             filterPrefixesJson,
             filterExcludePrefixesJson,
             ebuf,
+            ebuf.length,
         );
 
         console.log(
@@ -287,13 +290,23 @@ export class NativeResolver {
     }
 
     /**
-     * Parse TOML configuration into structured format matching the Config type
+     * Parse configuration into structured format matching the Config type
      *
-     * @param tomlContent - TOML configuration string
+     * @param content - Configuration string
+     * @param format - Format of the configuration
+     * @param dimensions - Dimensions data for parsing
+     * @param filterPrefixes - Optional array of prefixes to filter contexts
+     * @param filterExcludePrefixes - Optional array of prefixes to exclude contexts
      * @returns Parsed Config object with contexts, overrides, default_configs, dimensions
      * @throws Error if parsing fails
      */
-    parseTomlConfig(tomlContent: string): {
+    parseConfigFileWithFilters(
+        content: string,
+        format: MarkupFormat,
+        dimensions: Record<string, Record<string, any>> = {},
+        filterPrefixes: string[] = [],
+        filterExcludePrefixes: string[] = [],
+    ): {
         contexts: any[];
         overrides: Record<string, Record<string, any>>;
         default_configs: Record<string, any>;
@@ -305,7 +318,7 @@ export class NativeResolver {
             );
         }
 
-        if (typeof tomlContent !== "string") {
+        if (typeof content !== "string") {
             throw new TypeError("tomlContent must be a string");
         }
 
@@ -313,9 +326,18 @@ export class NativeResolver {
         const errorBuffer = Buffer.alloc(ERROR_BUFFER_SIZE);
 
         // Call the C function
-        const resultJson = this.lib.core_parse_toml_config(
-            tomlContent,
+        const resultJson = this.lib.core_parse_config_file_with_filters(
+            content,
+            format,
+            Object.keys(dimensions).length > 0
+                ? JSON.stringify(dimensions)
+                : null,
+            filterPrefixes.length > 0 ? JSON.stringify(filterPrefixes) : null,
+            filterExcludePrefixes.length > 0
+                ? JSON.stringify(filterExcludePrefixes)
+                : null,
             errorBuffer,
+            errorBuffer.length,
         );
 
         // Check for errors
@@ -340,63 +362,6 @@ export class NativeResolver {
             console.error("Failed to parse TOML result:", parseError);
             console.error("Raw result string:", configStr);
             throw new Error(`Failed to parse TOML result: ${parseError}`);
-        }
-    }
-
-    /**
-     * Parse JSON configuration into structured format matching the Config type
-     *
-     * @param jsonContent - JSON configuration string
-     * @returns Parsed Config object with contexts, overrides, default_configs, dimensions
-     * @throws Error if parsing fails
-     */
-    parseJsonConfig(jsonContent: string): {
-        contexts: any[];
-        overrides: Record<string, Record<string, any>>;
-        default_configs: Record<string, any>;
-        dimensions: Record<string, any>;
-    } {
-        if (!this.isAvailable) {
-            throw new Error(
-                "Native resolver is not available. Please ensure the native library is built and accessible.",
-            );
-        }
-
-        if (typeof jsonContent !== "string") {
-            throw new TypeError("jsonContent must be a string");
-        }
-
-        // Allocate error buffer (matching the Rust implementation)
-        const errorBuffer = Buffer.alloc(ERROR_BUFFER_SIZE);
-
-        // Call the C function
-        const resultJson = this.lib.core_parse_json_config(
-            jsonContent,
-            errorBuffer,
-        );
-
-        // Check for errors
-        if (!resultJson) {
-            // Read error message from buffer
-            const nullTermIndex = errorBuffer.indexOf(0);
-            const errorMsg = errorBuffer.toString(
-                "utf8",
-                0,
-                nullTermIndex > 0 ? nullTermIndex : errorBuffer.length,
-            );
-            throw new Error(`JSON parsing failed: ${errorMsg}`);
-        }
-
-        const configStr = resultJson;
-
-        // Parse the JSON result
-        try {
-            const result = JSON.parse(configStr);
-            return result;
-        } catch (parseError) {
-            console.error("Failed to parse JSON result:", parseError);
-            console.error("Raw result string:", configStr);
-            throw new Error(`Failed to parse JSON result: ${parseError}`);
         }
     }
 
@@ -543,6 +508,7 @@ export class NativeResolver {
                     JSON.stringify(overrides || {}),
                     JSON.stringify(dimensions || {}),
                     ebuf,
+                    ebuf.length,
                 );
                 const err = ebuf.toString("utf8").split("\0")[0];
                 if (err.length !== 0) throw new Error("ffi: " + err);
@@ -554,6 +520,7 @@ export class NativeResolver {
                     JSON.stringify(experiments || []),
                     JSON.stringify(experimentGroups || []),
                     ebuf,
+                    ebuf.length,
                 );
                 const err = ebuf.toString("utf8").split("\0")[0];
                 if (err.length !== 0) throw new Error("ffi: " + err);
@@ -582,6 +549,7 @@ export class NativeResolver {
                     filterExcludePrefixesJson,
                     targetingKey || null,
                     ebuf,
+                    ebuf.length,
                 );
                 const err = ebuf.toString("utf8").split("\0")[0];
                 if (err.length !== 0) throw new Error("ffi: " + err);

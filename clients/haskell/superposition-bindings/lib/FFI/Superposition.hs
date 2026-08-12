@@ -6,8 +6,8 @@ module FFI.Superposition
     ResolveConfigParams (..),
     defaultResolveParams,
     MergeStrategy (..),
-    parseTomlConfig,
-    parseJsonConfig,
+    MarkupFormat (..),
+    parseConfigFileWithFilters,
     -- ProviderCache API
     ProviderCacheHandle,
     newProviderCache,
@@ -28,12 +28,12 @@ import qualified Data.Text          as T
 import           Data.Text.Encoding (decodeUtf8')
 import           Foreign            (callocBytes, nullPtr)
 import           Foreign.C.String   (CString, newCString, peekCAString)
+import           Foreign.C.Types    (CSize (..))
 import           Foreign.ForeignPtr (newForeignPtr, withForeignPtr)
 import           Foreign.Marshal    (free)
 import           Foreign.Ptr        (FunPtr, Ptr)
 
-type BufferSize = Int
-errorBufferSize :: BufferSize
+errorBufferSize :: Num a => a
 errorBufferSize = 2048
 
 data ProviderCacheOpaque
@@ -53,6 +53,7 @@ foreign import capi "superposition_core.h core_provider_cache_init_config"
     CString -> -- overrides_json
     CString -> -- dimensions_json
     CString -> -- ebuf
+    CSize -> -- ebuf_len
     IO ()
 
 foreign import capi "superposition_core.h core_provider_cache_init_experiments"
@@ -61,6 +62,7 @@ foreign import capi "superposition_core.h core_provider_cache_init_experiments"
     CString -> -- experiments_json
     CString -> -- experiment_groups_json
     CString -> -- ebuf
+    CSize -> -- ebuf_len
     IO ()
 
 foreign import capi "superposition_core.h core_provider_cache_eval_config"
@@ -72,6 +74,7 @@ foreign import capi "superposition_core.h core_provider_cache_eval_config"
     CString -> -- filter_exclude_prefixes_json (nullable)
     CString -> -- targeting_key (nullable)
     CString -> -- ebuf
+    CSize -> -- ebuf_len
     IO CString
 
 foreign import capi "superposition_core.h core_get_resolved_config"
@@ -96,24 +99,27 @@ foreign import capi "superposition_core.h core_get_resolved_config"
     CString ->
     -- | error-buffer
     CString ->
+    -- | error-buffer length
+    CSize ->
     -- | resolved config json
     IO CString
 
-foreign import capi "superposition_core.h core_parse_toml_config"
-  parse_toml_config ::
-    -- | toml_content
+foreign import capi "superposition_core.h core_parse_config_file_with_filters"
+  parse_config_file_with_filters ::
+    -- | file_content
+    CString ->
+    -- | format_str
+    CString ->
+    -- | dimensions_json (nullable)
+    CString ->
+    -- | filter_prefixes_json (nullable)
+    CString ->
+    -- | filter_exclude_prefixes_json (nullable)
     CString ->
     -- | error-buffer
     CString ->
-    -- | parsed config json
-    IO CString
-
-foreign import capi "superposition_core.h core_parse_json_config"
-  parse_json_config ::
-    -- | json_content
-    CString ->
-    -- | error-buffer
-    CString ->
+    -- | error-buffer length
+    CSize ->
     -- | parsed config json
     IO CString
 
@@ -125,6 +131,12 @@ data MergeStrategy = Merge | Replace
 instance Show MergeStrategy where
   show Merge   = "MERGE"
   show Replace = "REPLACE"
+
+data MarkupFormat = TOML | JSON
+
+instance Show MarkupFormat where
+  show TOML = "TOML"
+  show JSON = "JSON"
 
 -- | Create a new ProviderCache handle.
 newProviderCache :: IO ProviderCacheHandle
@@ -143,7 +155,7 @@ initConfig handle defaultCfg contexts overrides dimensions = do
   ctxStr <- newCString contexts
   ovStr <- newCString overrides
   dimStr <- newCString dimensions
-  provider_cache_init_config handle dcStr ctxStr ovStr dimStr ebuf
+  provider_cache_init_config handle dcStr ctxStr ovStr dimStr ebuf errorBufferSize
   err <- peekCAString ebuf
   traverse_ free [dcStr, ctxStr, ovStr, dimStr, ebuf]
   pure $ if null err then Nothing else Just err
@@ -155,7 +167,7 @@ initExperiments handle experiments experimentGroups = do
   ebuf <- callocBytes errorBufferSize
   expStr <- newCString experiments
   egStr <- newCString experimentGroups
-  provider_cache_init_experiments handle expStr egStr ebuf
+  provider_cache_init_experiments handle expStr egStr ebuf errorBufferSize
   err <- peekCAString ebuf
   traverse_ free [expStr, egStr, ebuf]
   pure $ if null err then Nothing else Just err
@@ -169,7 +181,7 @@ evalConfig handle queryJson strategy filterPrefixes filterExcludePrefixes target
   fpStr <- maybe (pure nullPtr) newCString filterPrefixes
   fepStr <- maybe (pure nullPtr) newCString filterExcludePrefixes
   tkStr <- maybe (pure nullPtr) newCString targetingKey
-  res <- provider_cache_eval_config handle qStr msStr fpStr fepStr tkStr ebuf
+  res <- provider_cache_eval_config handle qStr msStr fpStr fepStr tkStr ebuf errorBufferSize
   err <- peekCAString ebuf
   result <- if res /= nullPtr
     then Just <$> peekCAString res
@@ -243,6 +255,7 @@ getResolvedConfig params = do
         exclPfltr
         exp
         ebuf
+        errorBufferSize
   err <- peekCAString ebuf
   traverse_ freeNonNull [dc, ctx, ovrs, di, qry, mergeS, pfltr, exclPfltr, exp, ebuf]
   pure $ case (res, err) of
@@ -250,17 +263,21 @@ getResolvedConfig params = do
     (Nothing, [])  -> Left "null pointer returned"
     _              -> Left err
 
--- | Parse TOML configuration string into structured format
+-- | Parse configuration string into structured format
 -- Returns JSON matching the Config type with:
 --   - contexts: array of context objects with id, condition, priority, weight, override_with_keys
 --   - overrides: object mapping override IDs to override key-value pairs
 --   - default_configs: object with configuration key-value pairs
 --   - dimensions: object mapping dimension names to dimension info (schema, position, etc.)
-parseTomlConfig :: String -> IO (Either String Value)
-parseTomlConfig tomlContent = do
+parseConfigFileWithFilters :: String -> MarkupFormat -> Maybe String -> Maybe String -> Maybe String -> IO (Either String Value)
+parseConfigFileWithFilters content format mDimData mPrefixFilter mExcludePrefixFilter = do
   ebuf <- callocBytes errorBufferSize
-  tomlStr <- newCString tomlContent
-  res <- parse_toml_config tomlStr ebuf
+  fileStr <- newCString content
+  fileFormat <- newCString $ show format
+  dimData <- maybe (pure nullPtr) newCString mDimData
+  prefixFilter <- maybe (pure nullPtr) newCString mPrefixFilter
+  excludePrefixFilter <- maybe (pure nullPtr) newCString mExcludePrefixFilter
+  res <- parse_config_file_with_filters fileStr fileFormat dimData prefixFilter excludePrefixFilter ebuf errorBufferSize
   errBytes <- packCString ebuf
   let errText = fromRight mempty $ decodeUtf8' errBytes
   result <- if res /= nullPtr
@@ -269,35 +286,8 @@ parseTomlConfig tomlContent = do
       -- Registers p_free_string as the finalizer (for automatic cleanup)
       withForeignPtr resFptr $ fmap Just . packCString
     else pure Nothing
-  free tomlStr
-  free ebuf
-  pure $ case (result, errText) of
-    (Just cfg, t) | T.null t -> case eitherDecodeStrict' cfg of
-      Right val -> Right val
-      Left e    -> Left $ "JSON parse error: " ++ e
-    (Nothing, t) | T.null t -> Left "null pointer returned"
-    _ -> Left (unpack errText)
-
--- | Parse JSON configuration string into structured format
--- Returns JSON matching the Config type with:
---   - contexts: array of context objects with id, condition, priority, weight, override_with_keys
---   - overrides: object mapping override IDs to override key-value pairs
---   - default_configs: object with configuration key-value pairs
---   - dimensions: object mapping dimension names to dimension info (schema, position, etc.)
-parseJsonConfig :: String -> IO (Either String Value)
-parseJsonConfig jsonContent = do
-  ebuf <- callocBytes errorBufferSize
-  jsonStr <- newCString jsonContent
-  res <- parse_json_config jsonStr ebuf
-  errBytes <- packCString ebuf
-  let errText = fromRight mempty $ decodeUtf8' errBytes
-  result <- if res /= nullPtr
-    then do
-      resFptr <- newForeignPtr p_free_string res
-      withForeignPtr resFptr $ fmap Just . packCString
-    else pure Nothing
-  free jsonStr
-  free ebuf
+  let freeNonNull p = when (p /= nullPtr) (free p)
+  traverse_ freeNonNull [fileStr, fileFormat, dimData, prefixFilter, excludePrefixFilter, ebuf]
   pure $ case (result, errText) of
     (Just cfg, t) | T.null t -> case eitherDecodeStrict' cfg of
       Right val -> Right val
