@@ -37,10 +37,12 @@ fn domain_matcher(request_domain: &str, policy_domain: &str) -> bool {
 }
 
 fn org_domain(domain: Dynamic) -> Dynamic {
-    let domain = domain.into_string().unwrap_or_default();
-    match domain.split_once('_') {
-        Some((org, _)) => format!("{org}_*").into(),
-        None => domain.into(),
+    match domain.into_immutable_string() {
+        Ok(d) => match d.split_once('_') {
+            Some((org, _)) => format!("{org}_*").into(),
+            None => d.into(),
+        },
+        Err(_) => Dynamic::UNIT,
     }
 }
 
@@ -432,9 +434,8 @@ mod tests {
         assert_eq!(map("aarokyasbx_*"), "aarokyasbx_*");
         assert_eq!(map("*"), "*");
         assert_eq!(map(""), "");
-        assert_eq!(org_domain(Dynamic::from(1_i64)).into_string().unwrap(), "");
+        assert!(org_domain(Dynamic::from(1_i64)).is_unit());
     }
-
     #[tokio::test]
     async fn org_grant_applies_to_workspaces_of_that_org() {
         let e = enforcer(
