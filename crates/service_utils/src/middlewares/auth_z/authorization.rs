@@ -5,29 +5,13 @@ use superposition_types::{
     Resource, User, api::authz::ResourceActionType, result as superposition,
 };
 
-use crate::{
-    middlewares::auth_z::AuthZDomain, registry::ActionRegistry,
-    service::types::SchemaName,
-};
+use crate::{middlewares::auth_z::AuthZDomain, registry::ActionRegistry};
 
 pub trait Authorizer: Sync + Send {
     fn on_org_creation(
         &self,
         organisation_id: String,
         org_admin_email: String,
-    ) -> LocalBoxFuture<'_, superposition::Result<bool>>;
-
-    fn on_workspace_creation(
-        &self,
-        schema_name: SchemaName,
-        workspace_admin_email: String,
-    ) -> LocalBoxFuture<'_, superposition::Result<bool>>;
-
-    fn on_workspace_admin_update(
-        &self,
-        schema_name: SchemaName,
-        old_admin_email: String,
-        new_admin_email: String,
     ) -> LocalBoxFuture<'_, superposition::Result<bool>>;
 
     fn is_allowed(

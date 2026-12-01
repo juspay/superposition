@@ -1,7 +1,7 @@
 use futures_util::future::LocalBoxFuture;
 use superposition_types::{Resource, User, result as superposition};
 
-use crate::{middlewares::auth_z::AuthZDomain, service::types::SchemaName};
+use crate::middlewares::auth_z::AuthZDomain;
 
 use super::authorization::Authorizer;
 
@@ -21,23 +21,6 @@ impl Authorizer for NoAuth {
 
     fn on_org_creation(
         &self,
-        _: String,
-        _: String,
-    ) -> LocalBoxFuture<'_, superposition::Result<bool>> {
-        Box::pin(async { Ok(true) })
-    }
-
-    fn on_workspace_creation(
-        &self,
-        _: SchemaName,
-        _: String,
-    ) -> LocalBoxFuture<'_, superposition::Result<bool>> {
-        Box::pin(async { Ok(true) })
-    }
-
-    fn on_workspace_admin_update(
-        &self,
-        _: SchemaName,
         _: String,
         _: String,
     ) -> LocalBoxFuture<'_, superposition::Result<bool>> {
