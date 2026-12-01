@@ -1,18 +1,20 @@
 name: Update AI Skills
 
 on:
-  workflow_run:
-    workflows: ["Generate Superposition Documentation"]
-    types: [completed]
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/docs/**'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   generate-skills:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: github.ref == 'refs/heads/main'
     # The app's credentials live in the production environment (see release.yaml).
     environment: production
     steps:
@@ -27,10 +29,11 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@e4db8464a088ece1b920f60402e813ea4de65b8f # v4
+        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
         with:
           version: "0.13.7"
 
@@ -91,6 +94,8 @@ jobs:
           cp -r scripts/skill_templates/references .agents/skills/superposition/reference
 
       - name: Commit updated skills
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           git config user.name "Superposition Bot"
           git config user.email "super_bot@juspay.in"
@@ -99,5 +104,5 @@ jobs:
             echo "No skill changes detected"
           else
             git commit -m "docs: auto-update AI skills from provider docs"
-            git push
+            git push "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
           fi

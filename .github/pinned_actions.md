@@ -14,7 +14,7 @@
 | actions/upload-artifact | [v4.6.2](https://github.com/actions/upload-artifact/releases/tag/v4.6.2) | [ea165f8](https://github.com/actions/upload-artifact/commit/ea165f8d65b6e75b540449e92b4886f43607fa02) |
 | actions/upload-pages-artifact | [v3.0.1](https://github.com/actions/upload-pages-artifact/releases/tag/v3.0.1) | [56afc60](https://github.com/actions/upload-pages-artifact/commit/56afc609e74202658d3ffba0e8f6dda462b719fa) |
 | astral-sh/setup-uv | [v3.2.4](https://github.com/astral-sh/setup-uv/releases/tag/v3.2.4) | [caf0cab](https://github.com/astral-sh/setup-uv/commit/caf0cab7a618c569241d31dcd442f54681755d39) |
-| astral-sh/setup-uv | [v4](https://github.com/astral-sh/setup-uv/releases/tag/v4) | [e4db846](https://github.com/astral-sh/setup-uv/commit/e4db8464a088ece1b920f60402e813ea4de65b8f) |
+| astral-sh/setup-uv | [v4.2.0](https://github.com/astral-sh/setup-uv/releases/tag/v4.2.0) | [38f3f10](https://github.com/astral-sh/setup-uv/commit/38f3f104447c67c051c4a08e39b64a148898af3a) |
 | baptiste0928/cargo-install | [v3.5.0](https://github.com/baptiste0928/cargo-install/releases/tag/v3.5.0) | [8195d4f](https://github.com/baptiste0928/cargo-install/commit/8195d4f734a149db85385bb4102b42efcd373759) |
 | docker/build-push-action | [v6.19.2](https://github.com/docker/build-push-action/releases/tag/v6.19.2) | [10e90e3](https://github.com/docker/build-push-action/commit/10e90e3645eae34f1e60eeb005ba3a3d33f178e8) |
 | docker/login-action | [v3.7.0](https://github.com/docker/login-action/releases/tag/v3.7.0) | [c94ce9f](https://github.com/docker/login-action/commit/c94ce9fb468520275223c153574b00df6fe4bcc9) |
@@ -23,8 +23,5 @@
 | haskell-actions/setup | [v2.12.1](https://github.com/haskell-actions/setup/releases/tag/v2.12.1) | [0f8e8c9](https://github.com/haskell-actions/setup/commit/0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d) |
 | jetli/wasm-pack-action | [v0.4.0](https://github.com/jetli/wasm-pack-action/releases/tag/v0.4.0) | [0d096b0](https://github.com/jetli/wasm-pack-action/commit/0d096b08b4e5a7de8c28de67e11e945404e9eefa) |
 | oven-sh/setup-bun | [v2.2.0](https://github.com/oven-sh/setup-bun/releases/tag/v2.2.0) | [0c5077e](https://github.com/oven-sh/setup-bun/commit/0c5077e51419868618aeaa5fe8019c62421857d6) |
-| softprops/action-gh-release | [v2.6.2](https://github.com/softprops/action-gh-release/releases/tag/v2.6.2) | [3bb1273](https://github.com/softprops/action-gh-release/commit/3bb12739c298aeb8a4eeaf626c5b8d85266b0e65) |
-
-Note: `astral-sh/setup-uv` `v4` had no patch tag pointing at that commit — only `refs/tags/v4`.
 
 Pins reflect tag heads at time of lookup. Tags are mutable, but the SHA stays fixed.

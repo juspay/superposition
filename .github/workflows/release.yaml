@@ -6,6 +6,8 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
 
+permissions: {}
+
 jobs:
     tag-release:
         runs-on: ubuntu-latest
@@ -33,6 +35,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
                   token: ${{ steps.app-token.outputs.token }}
 
@@ -68,16 +71,18 @@ jobs:
                   echo "version=$version" >> $GITHUB_OUTPUT
 
             - name: Set the tag version to all crates
+              env:
+                  VERSION: ${{ steps.git_tag.outputs.version }}
               run: |
-                  cargo set-version --workspace ${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package superposition_types@${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package superposition_derives@${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package superposition_macros@${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package superposition_core@${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package superposition_provider@${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package superposition_sdk@${{ steps.git_tag.outputs.version }}
-                  cargo upgrade --package service_utils@${{ steps.git_tag.outputs.version }}
-                  sed -i "s/superposition: \"[0-9]\+\.[0-9]\+\.[0-9]\+\"/superposition: \"${{ steps.git_tag.outputs.version }}\"/" docs/src/constants/versions.js
+                  cargo set-version --workspace "${VERSION}"
+                  cargo upgrade --package superposition_types@${VERSION}
+                  cargo upgrade --package superposition_derives@${VERSION}
+                  cargo upgrade --package superposition_macros@${VERSION}
+                  cargo upgrade --package superposition_core@${VERSION}
+                  cargo upgrade --package superposition_provider@${VERSION}
+                  cargo upgrade --package superposition_sdk@${VERSION}
+                  cargo upgrade --package service_utils@${VERSION}
+                  sed -i "s/superposition: \"[0-9]\+\.[0-9]\+\.[0-9]\+\"/superposition: \"${VERSION}\"/" docs/src/constants/versions.js
                   git add .
                   git commit --amend --no-edit
 
@@ -90,17 +95,22 @@ jobs:
                   echo "${{ github.workspace }}/bin" >> $GITHUB_PATH
 
             - name: Update Helm chart appVersion
+              env:
+                  VERSION: ${{ steps.git_tag.outputs.version }}
               run: |
-                  yq eval ".version = \"${{ steps.git_tag.outputs.version }}\"" -i helm/Chart.yaml
-                  yq eval ".appVersion = \"${{ steps.git_tag.outputs.version }}\"" -i helm/Chart.yaml
+                  yq eval ".version = strenv(VERSION)" -i helm/Chart.yaml
+                  yq eval ".appVersion = strenv(VERSION)" -i helm/Chart.yaml
                   git add helm/Chart.yaml
                   git commit --amend --no-edit
 
             - name: Push code to main
               id: push_main
               shell: bash
+              env:
+                  APP_TOKEN: ${{ steps.app-token.outputs.token }}
               run: |
-                  git pull --rebase origin main
+                  remote="https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+                  git pull --rebase "$remote" main
                   # cog tagged the commit before it was amended and rebased.
                   # Move those tags to the commit that actually lands on main.
                   # Without this, vX points to a commit that isn't on main
@@ -108,8 +118,8 @@ jobs:
                   for t in $(git tag --points-at "$BUMP_COMMIT"); do
                       git tag -f "$t" HEAD
                   done
-                  git push origin main
-                  git push origin --tags
+                  git push "$remote" main
+                  git push "$remote" --tags
                   echo "updated_ref=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
 
     docker-build:
@@ -133,6 +143,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Set up Docker Buildx
@@ -163,6 +174,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
                   ref: ${{ needs.tag-release.outputs.updated_ref }}
 
@@ -174,19 +186,23 @@ jobs:
                   password: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Create manifest for multi-arch image
+              env:
+                  VERSION: ${{ needs.tag-release.outputs.version }}
               run: |
-                  docker buildx imagetools create --tag ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }} \
-                      ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }}-linux-amd64 \
-                      ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }}-linux-arm64
+                  docker buildx imagetools create --tag ghcr.io/${GITHUB_REPOSITORY}:${VERSION} \
+                      ghcr.io/${GITHUB_REPOSITORY}:${VERSION}-linux-amd64 \
+                      ghcr.io/${GITHUB_REPOSITORY}:${VERSION}-linux-arm64
 
-                  docker buildx imagetools create --tag ghcr.io/${{ github.repository }}:latest \
-                      ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }}-linux-amd64 \
-                      ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }}-linux-arm64
+                  docker buildx imagetools create --tag ghcr.io/${GITHUB_REPOSITORY}:latest \
+                      ghcr.io/${GITHUB_REPOSITORY}:${VERSION}-linux-amd64 \
+                      ghcr.io/${GITHUB_REPOSITORY}:${VERSION}-linux-arm64
 
             - name: Package and push Helm chart to OCI registry
+              env:
+                  VERSION: ${{ needs.tag-release.outputs.version }}
               run: |
                   helm package helm
-                  helm push "superposition-${{ needs.tag-release.outputs.version }}.tgz" "oci://ghcr.io/${{ github.repository_owner }}/helm-charts"
+                  helm push "superposition-${VERSION}.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER}/helm-charts"
 
     docker-demo-build:
         needs: [tag-release, create-manifest]
@@ -209,6 +225,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Set up Docker Buildx
@@ -240,6 +257,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Log in to GitHub Container Registry
@@ -250,18 +268,22 @@ jobs:
                   password: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Create manifest for multi-arch image
+              env:
+                  VERSION: ${{ needs.tag-release.outputs.version }}
               run: |
-                  docker buildx imagetools create --tag ghcr.io/${{ github.repository }}-demo:${{ needs.tag-release.outputs.version }} \
-                      ghcr.io/${{ github.repository }}-demo:${{ needs.tag-release.outputs.version }}-linux-amd64 \
-                      ghcr.io/${{ github.repository }}-demo:${{ needs.tag-release.outputs.version }}-linux-arm64
+                  docker buildx imagetools create --tag ghcr.io/${GITHUB_REPOSITORY}-demo:${VERSION} \
+                      ghcr.io/${GITHUB_REPOSITORY}-demo:${VERSION}-linux-amd64 \
+                      ghcr.io/${GITHUB_REPOSITORY}-demo:${VERSION}-linux-arm64
 
-                  docker buildx imagetools create --tag ghcr.io/${{ github.repository }}-demo:latest \
-                      ghcr.io/${{ github.repository }}-demo:${{ needs.tag-release.outputs.version }}-linux-amd64 \
-                      ghcr.io/${{ github.repository }}-demo:${{ needs.tag-release.outputs.version }}-linux-arm64
+                  docker buildx imagetools create --tag ghcr.io/${GITHUB_REPOSITORY}-demo:latest \
+                      ghcr.io/${GITHUB_REPOSITORY}-demo:${VERSION}-linux-amd64 \
+                      ghcr.io/${GITHUB_REPOSITORY}-demo:${VERSION}-linux-arm64
 
     generate-rust-binary:
         needs: tag-release
         if: github.ref == 'refs/heads/main'
+        permissions:
+            contents: read
         strategy:
             max-parallel: 5
             matrix:
@@ -288,6 +310,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Install Rust
@@ -338,6 +361,8 @@ jobs:
         steps:
             - name: Checkout code
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
 
             - name: Set up JDK 17
               uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
@@ -436,6 +461,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Set up Python
@@ -546,6 +572,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -612,6 +639,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
                   ref: ${{ needs.tag-release.outputs.updated_ref }}
 
@@ -637,10 +665,13 @@ jobs:
         needs: [tag-release, generate-rust-binary]
         runs-on: ubuntu-latest
         if: github.ref == 'refs/heads/main'
+        permissions:
+            contents: write
         steps:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name:
@@ -654,14 +685,18 @@ jobs:
             - name: List downloaded files
               run: ls -R artifacts_dir
 
-            - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-              name: Create GitHub Release
-              # if: startsWith(github.ref, 'refs/tags/')
-              with:
-                  tag_name: v${{ needs.tag-release.outputs.version }}
-                  draft: true
-                  files: |
-                      artifacts_dir/superposition_core-x86_64-unknown-linux-gnu.zip/superposition_core-x86_64-unknown-linux-gnu.zip
-                      artifacts_dir/superposition_core-x86_64-apple-darwin.zip/superposition_core-x86_64-apple-darwin.zip
-                      artifacts_dir/superposition_core-aarch64-apple-darwin.zip/superposition_core-aarch64-apple-darwin.zip
+            - name: Create GitHub Release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: v${{ needs.tag-release.outputs.version }}
+              run: |
+                  gh release create "$TAG" \
+                      --repo "$GITHUB_REPOSITORY" \
+                      --verify-tag \
+                      --draft \
+                      --title "$TAG" \
+                      --notes "" \
+                      artifacts_dir/superposition_core-x86_64-unknown-linux-gnu.zip/superposition_core-x86_64-unknown-linux-gnu.zip \
+                      artifacts_dir/superposition_core-x86_64-apple-darwin.zip/superposition_core-x86_64-apple-darwin.zip \
+                      artifacts_dir/superposition_core-aarch64-apple-darwin.zip/superposition_core-aarch64-apple-darwin.zip \
                       artifacts_dir/superposition_core-x86_64-pc-windows-msvc.zip/superposition_core-x86_64-pc-windows-msvc.zip
