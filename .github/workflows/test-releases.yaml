@@ -6,10 +6,13 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
 
+permissions: {}
+
 jobs:
     tag-release:
         runs-on: ubuntu-latest
         if: github.ref != 'refs/heads/main'
+        permissions: {}
         outputs:
             version: ${{ steps.calver.outputs.version }}
         steps:
@@ -47,6 +50,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Set up Docker Buildx
@@ -77,6 +81,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Log in to GitHub Container Registry
@@ -87,7 +92,9 @@ jobs:
                   password: ${{ secrets.GITHUB_TOKEN }}
 
             - name: Create manifest for multi-arch image
+              env:
+                  VERSION: ${{ needs.tag-release.outputs.version }}
               run: |
-                  docker buildx imagetools create --tag ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }} \
-                      ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }}-linux-amd64 \
-                      ghcr.io/${{ github.repository }}:${{ needs.tag-release.outputs.version }}-linux-arm64
+                  docker buildx imagetools create --tag ghcr.io/${GITHUB_REPOSITORY}:${VERSION} \
+                      ghcr.io/${GITHUB_REPOSITORY}:${VERSION}-linux-amd64 \
+                      ghcr.io/${GITHUB_REPOSITORY}:${VERSION}-linux-arm64

@@ -22,7 +22,6 @@ use service_utils::{
         validate_and_sanitize_identifier,
     },
     kronos_dispatch::setup_dispatcher,
-    middlewares::auth_z::AuthZHandler,
     service::types::{
         AppState, DbConnection, OrganisationId, SchemaName, WorkspaceContext, WorkspaceId,
     },
@@ -122,7 +121,6 @@ async fn create_handler(
     org_id: OrganisationId,
     user: User,
     state: Data<AppState>,
-    authz_handler: AuthZHandler,
 ) -> superposition::Result<Json<WorkspaceResponse>> {
     let DbConnection(mut conn) = db_conn;
     let org_info: Organisation = organisations::dsl::organisations
@@ -206,18 +204,7 @@ async fn create_handler(
         .await;
     }
 
-    let _ = authz_handler
-        .on_workspace_creation(
-            workspace_schema_name,
-            created_workspace.workspace_admin_email.clone(),
-        )
-        .await
-        .map_err(|e| {
-            log::error!("Failed to notify AuthZHandler about workspace creation: {e}")
-        });
-
-    let response = WorkspaceResponse::from(created_workspace);
-    Ok(Json(response))
+    Ok(Json(WorkspaceResponse::from(created_workspace)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -232,7 +219,6 @@ async fn update_handler(
     db_conn: DbConnection,
     org_id: OrganisationId,
     user: User,
-    authz_handler: AuthZHandler,
 ) -> superposition::Result<Json<WorkspaceResponse>> {
     let request = request.into_inner();
     let workspace_name = validate_and_sanitize_identifier(
@@ -276,52 +262,18 @@ async fn update_handler(
             .first::<i64>(&mut conn)?;
     }
 
-    let old_email =
-        conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
-            let old_admin_email = match &request.workspace_admin_email {
-                None => None,
-                Some(_) => {
-                    let email = workspaces::dsl::workspaces
-                        .filter(workspaces::organisation_id.eq(&org_id.0))
-                        .filter(workspaces::workspace_name.eq(&workspace_name))
-                        .select(workspaces::workspace_admin_email)
-                        .get_result(transaction_conn)?;
-                    Some(email)
-                }
-            };
-            diesel::update(workspaces::table)
-                .filter(workspaces::organisation_id.eq(&org_id.0))
-                .filter(workspaces::workspace_name.eq(&workspace_name))
-                .set((
-                    request,
-                    workspaces::last_modified_by.eq(user.get_email()),
-                    workspaces::last_modified_at.eq(timestamp),
-                ))
-                .execute(transaction_conn)
-                .map_err(|err| {
-                    log::error!("failed to update workspace with error: {}", err);
-                    err
-                })?;
-            Ok(old_admin_email)
-        })?;
+    diesel::update(workspaces::table)
+        .filter(workspaces::organisation_id.eq(&org_id.0))
+        .filter(workspaces::workspace_name.eq(&workspace_name))
+        .set((
+            request,
+            workspaces::last_modified_by.eq(user.get_email()),
+            workspaces::last_modified_at.eq(timestamp),
+        ))
+        .execute(&mut conn)?;
 
     let workspace = get_workspace(&schema_name, &mut conn)?;
     put_workspace_in_redis(&workspace, &app_state, &schema_name.0).await;
-
-    if let Some(old_email) = old_email {
-        let _ = authz_handler
-            .on_workspace_admin_update(
-                schema_name,
-                old_email,
-                workspace.workspace_admin_email.clone(),
-            )
-            .await
-            .map_err(|e| {
-                log::error!(
-                    "Failed to notify AuthZHandler about workspace admin update: {e}"
-                )
-            });
-    }
 
     let response = WorkspaceResponse::from(workspace);
     Ok(Json(response))

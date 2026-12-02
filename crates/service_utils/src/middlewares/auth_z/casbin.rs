@@ -2,7 +2,10 @@ mod handlers;
 
 use std::collections::{HashMap, HashSet};
 
-use casbin::{CoreApi, DefaultModel, Enforcer, MgmtApi};
+use casbin::{
+    CoreApi, DefaultModel, Enforcer, MgmtApi, function_map::OperatorFunction,
+    rhai::Dynamic,
+};
 use chrono::{DateTime, Utc};
 use diesel_adapter::DieselAdapter;
 use futures_util::future::LocalBoxFuture;
@@ -17,7 +20,7 @@ use crate::{
     helpers::{get_from_env_or_default, get_from_env_unsafe},
     kms::SecretProviderClient,
     middlewares::auth_z::AuthZDomain,
-    service::types::{AppEnv, SchemaName},
+    service::types::AppEnv,
 };
 
 use super::authorization::Authorizer;
@@ -31,6 +34,20 @@ fn domain_matcher(request_domain: &str, policy_domain: &str) -> bool {
         || policy_domain == "*" // full wildcard match
     || (policy_domain.ends_with('*') // glob pattern match
         && request_domain.starts_with(&policy_domain[..policy_domain.len() - 1]))
+}
+
+fn org_domain(domain: Dynamic) -> Dynamic {
+    match domain.into_immutable_string() {
+        Ok(d) => match d.split_once('_') {
+            Some((org, _)) => format!("{org}_*").into(),
+            None => d.into(),
+        },
+        Err(_) => Dynamic::UNIT,
+    }
+}
+
+fn register_functions(enforcer: &mut Enforcer) {
+    enforcer.add_function("orgDomain", OperatorFunction::Arg1(org_domain));
 }
 
 pub struct CasbinPolicyEngine {
@@ -126,41 +143,11 @@ impl CasbinPolicyEngine {
         organisation_id: String,
         org_admin_email: String,
     ) -> Result<bool, String> {
-        let org_schema = format!("{}_{}", organisation_id, "*");
-
-        let policy_added = enforcer
-            .add_policy(vec![
-                "admin".to_string(),
-                org_schema.clone(),
-                "*".to_string(),
-                "*".to_string(),
-                "*".to_string(),
-            ])
-            .await
-            .map_err(|e| e.to_string())?;
-
-        let grouping_added = enforcer
-            .add_grouping_policy(vec![
-                org_admin_email.to_string(),
-                "admin".to_string(),
-                org_schema,
-            ])
-            .await
-            .map_err(|e| e.to_string())?;
-
-        Ok(policy_added || grouping_added)
-    }
-
-    async fn add_workspace_admin(
-        enforcer: &mut Enforcer,
-        schema_name: &str,
-        workspace_admin_email: String,
-    ) -> Result<bool, String> {
         enforcer
             .add_grouping_policy(vec![
-                workspace_admin_email,
+                org_admin_email,
                 "admin".to_string(),
-                schema_name.to_string(),
+                format!("{organisation_id}_*"),
             ])
             .await
             .map_err(|e| e.to_string())
@@ -287,63 +274,6 @@ impl Authorizer for CasbinPolicyEngine {
         })
     }
 
-    fn on_workspace_creation(
-        &self,
-        schema_name: SchemaName,
-        workspace_admin_email: String,
-    ) -> LocalBoxFuture<'_, superposition::Result<bool>> {
-        Box::pin(async move {
-            self.enforcer_mut(async |enforcer| {
-                Self::add_workspace_admin(enforcer, &schema_name, workspace_admin_email)
-                    .await
-                    .map_err(|e| {
-                        unexpected_error!(
-                            "Failed to add workspace admin data in Casbin: {}",
-                            e
-                        )
-                    })
-            })
-            .await
-        })
-    }
-
-    fn on_workspace_admin_update(
-        &self,
-        schema_name: SchemaName,
-        old_admin_email: String,
-        new_admin_email: String,
-    ) -> LocalBoxFuture<'_, superposition::Result<bool>> {
-        Box::pin(async move {
-            self.enforcer_mut(async |enforcer| {
-                // Remove old admin
-                if let Err(e) = enforcer
-                    .remove_grouping_policy(vec![
-                        old_admin_email,
-                        "admin".to_string(),
-                        schema_name.to_string(),
-                    ])
-                    .await
-                {
-                    return Err(unexpected_error!(
-                        "Failed to remove old workspace admin data in Casbin: {}",
-                        e
-                    ));
-                }
-
-                // Add new admin
-                Self::add_workspace_admin(enforcer, &schema_name, new_admin_email)
-                    .await
-                    .map_err(|e| {
-                        unexpected_error!(
-                            "Failed to add new workspace admin data in Casbin: {}",
-                            e
-                        )
-                    })
-            })
-            .await
-        })
-    }
-
     // async fn get_permitted_attributes<A: Action>(
     //     &self,
     //     domain: &AuthZDomain,
@@ -405,6 +335,7 @@ impl CasbinPolicyEngine {
             e.to_string()
         })?;
 
+        register_functions(&mut enforcer);
         enforcer.enable_auto_save(false);
 
         if let Ok(root_admin_email) = get_from_env_unsafe::<String>("ROOT_ADMIN_EMAIL") {
@@ -458,5 +389,271 @@ impl CasbinPolicyEngine {
         app_env: &AppEnv,
     ) -> Result<Self, String> {
         Self::new(kms_client, app_env, Some(1)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use casbin::{
+        CoreApi, DefaultModel, Enforcer, MemoryAdapter, MgmtApi, rhai::Dynamic,
+    };
+
+    use super::{CasbinPolicyEngine, MODEL_CONF, org_domain, register_functions};
+
+    fn rule(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(|s| s.to_string()).collect()
+    }
+
+    async fn enforcer(policies: &[&[&str]], groupings: &[&[&str]]) -> Enforcer {
+        let model = DefaultModel::from_str(MODEL_CONF).await.unwrap();
+        let mut enforcer = Enforcer::new(model, MemoryAdapter::default())
+            .await
+            .unwrap();
+        register_functions(&mut enforcer);
+        for p in policies {
+            enforcer.add_policy(rule(p)).await.unwrap();
+        }
+        for g in groupings {
+            enforcer.add_grouping_policy(rule(g)).await.unwrap();
+        }
+        enforcer
+    }
+
+    fn allowed(e: &Enforcer, sub: &str, dom: &str, obj: &str, act: &str) -> bool {
+        e.enforce((sub, dom, obj, act, "*")).unwrap()
+    }
+
+    #[test]
+    fn org_domain_mapping() {
+        let map = |s: &str| {
+            org_domain(Dynamic::from(s.to_string()))
+                .into_string()
+                .unwrap()
+        };
+        assert_eq!(map("aarokyasbx_backend"), "aarokyasbx_*");
+        assert_eq!(map("aarokyasbx_*"), "aarokyasbx_*");
+        assert_eq!(map("*"), "*");
+        assert_eq!(map(""), "");
+        assert!(org_domain(Dynamic::from(1_i64)).is_unit());
+    }
+    #[tokio::test]
+    async fn org_grant_applies_to_workspaces_of_that_org() {
+        let e = enforcer(
+            &[&["admin", "*", "*", "*", "*"]],
+            &[&["sandeep", "admin", "aarokyasbx_*"]],
+        )
+        .await;
+        assert!(allowed(
+            &e,
+            "sandeep",
+            "aarokyasbx_backend",
+            "config",
+            "update"
+        ));
+        assert!(allowed(
+            &e,
+            "sandeep",
+            "aarokyasbx_app",
+            "context",
+            "create"
+        ));
+        assert!(allowed(
+            &e,
+            "sandeep",
+            "aarokyasbx_*",
+            "workspace",
+            "update"
+        ));
+    }
+
+    #[tokio::test]
+    async fn org_grant_does_not_cross_orgs() {
+        let e = enforcer(
+            &[
+                &["admin", "*", "*", "*", "*"],
+                &["admin", "breeze_*", "*", "*", "*"],
+            ],
+            &[&["sandeep", "admin", "aarokyasbx_*"]],
+        )
+        .await;
+        assert!(!allowed(
+            &e,
+            "sandeep",
+            "breeze_backend",
+            "config",
+            "update"
+        ));
+        assert!(!allowed(&e, "sandeep", "breeze_*", "config", "update"));
+        assert!(!allowed(
+            &e,
+            "sandeep",
+            "aarokya_backend",
+            "config",
+            "update"
+        ));
+        assert!(!allowed(&e, "sandeep", "*", "config", "update"));
+    }
+
+    #[tokio::test]
+    async fn workspace_grant_stays_in_workspace() {
+        let e = enforcer(
+            &[&["admin", "*", "*", "*", "*"]],
+            &[&["yaswanth", "admin", "aarokyasbx_app"]],
+        )
+        .await;
+        assert!(allowed(
+            &e,
+            "yaswanth",
+            "aarokyasbx_app",
+            "config",
+            "update"
+        ));
+        assert!(!allowed(
+            &e,
+            "yaswanth",
+            "aarokyasbx_backend",
+            "config",
+            "update"
+        ));
+        assert!(!allowed(&e, "yaswanth", "aarokyasbx_*", "config", "update"));
+    }
+
+    #[tokio::test]
+    async fn org_grant_keeps_role_action_limits() {
+        let e = enforcer(
+            &[&["reader", "*", "*", "read", "*"]],
+            &[&["bhandar", "reader", "breeze_*"]],
+        )
+        .await;
+        assert!(allowed(&e, "bhandar", "breeze_backend", "config", "read"));
+        assert!(!allowed(
+            &e,
+            "bhandar",
+            "breeze_backend",
+            "config",
+            "update"
+        ));
+        assert!(!allowed(&e, "bhandar", "xyne_backend", "config", "read"));
+    }
+
+    #[tokio::test]
+    async fn org_creation_grants_admin_without_org_policy() {
+        let mut e = enforcer(&[&["admin", "*", "*", "*", "*"]], &[]).await;
+        CasbinPolicyEngine::add_org_policy(&mut e, "neworg".into(), "owner".into())
+            .await
+            .unwrap();
+        assert!(e.get_filtered_policy(1, vec!["neworg_*".into()]).is_empty());
+        assert!(allowed(&e, "owner", "neworg_backend", "config", "update"));
+        assert!(allowed(&e, "owner", "neworg_*", "workspace", "update"));
+        assert!(!allowed(
+            &e,
+            "owner",
+            "otherorg_backend",
+            "config",
+            "update"
+        ));
+    }
+
+    #[tokio::test]
+    async fn policy_domain_levels() {
+        let e = enforcer(
+            &[
+                &["org_editor", "aarokyasbx_*", "config", "update", "*"],
+                &["ws_editor", "aarokyasbx_app", "context", "create", "*"],
+            ],
+            &[
+                &["u1", "org_editor", "aarokyasbx_*"],
+                &["u2", "ws_editor", "aarokyasbx_*"],
+                &["u3", "ws_editor", "aarokyasbx_app"],
+                &["u4", "org_editor", "aarokyasbx_app"],
+            ],
+        )
+        .await;
+        assert!(allowed(&e, "u1", "aarokyasbx_backend", "config", "update"));
+        assert!(allowed(&e, "u1", "aarokyasbx_*", "config", "update"));
+        assert!(!allowed(&e, "u1", "aarokya_backend", "config", "update"));
+        assert!(!allowed(&e, "u1", "*", "config", "update"));
+        assert!(allowed(&e, "u2", "aarokyasbx_app", "context", "create"));
+        assert!(!allowed(
+            &e,
+            "u2",
+            "aarokyasbx_backend",
+            "context",
+            "create"
+        ));
+        assert!(!allowed(&e, "u2", "aarokyasbx_*", "context", "create"));
+        assert!(allowed(&e, "u3", "aarokyasbx_app", "context", "create"));
+        assert!(!allowed(
+            &e,
+            "u3",
+            "aarokyasbx_backend",
+            "context",
+            "create"
+        ));
+        assert!(allowed(&e, "u4", "aarokyasbx_app", "config", "update"));
+        assert!(!allowed(&e, "u4", "aarokyasbx_backend", "config", "update"));
+    }
+
+    #[tokio::test]
+    async fn reader_actions_resolve_through_action_groups() {
+        let mut e = enforcer(
+            &[
+                &["reader", "*", "*", "read", "*"],
+                &["*", "*", "workspace", "read", "*"],
+            ],
+            &[
+                &["org_reader", "reader", "aarokyasbx_*"],
+                &["ws_reader", "reader", "aarokyasbx_app"],
+            ],
+        )
+        .await;
+        for g3 in [["config:get", "read"], ["workspace:list", "read"]] {
+            e.add_named_grouping_policy("g3", rule(&g3)).await.unwrap();
+        }
+        for user in ["org_reader", "ws_reader"] {
+            assert!(allowed(&e, user, "aarokyasbx_app", "config", "get"));
+            assert!(!allowed(&e, user, "aarokyasbx_app", "config", "get_json"));
+            assert!(!allowed(&e, user, "aarokyasbx_app", "config", "update"));
+        }
+        assert!(allowed(
+            &e,
+            "org_reader",
+            "aarokyasbx_backend",
+            "config",
+            "get"
+        ));
+        assert!(!allowed(
+            &e,
+            "ws_reader",
+            "aarokyasbx_backend",
+            "config",
+            "get"
+        ));
+        assert!(allowed(&e, "anyone", "aarokyasbx_*", "workspace", "list"));
+        assert!(!allowed(
+            &e,
+            "anyone",
+            "aarokyasbx_*",
+            "workspace",
+            "update"
+        ));
+        assert!(!allowed(&e, "anyone", "aarokyasbx_app", "config", "get"));
+    }
+
+    #[tokio::test]
+    async fn global_grant_unchanged() {
+        let e = enforcer(
+            &[&["admin", "*", "*", "*", "*"]],
+            &[&["ayush", "admin", "*"]],
+        )
+        .await;
+        assert!(allowed(
+            &e,
+            "ayush",
+            "aarokyasbx_backend",
+            "config",
+            "update"
+        ));
+        assert!(allowed(&e, "ayush", "*", "organisation", "create"));
     }
 }

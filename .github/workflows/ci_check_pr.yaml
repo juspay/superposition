@@ -49,6 +49,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Restore cache (if present)
@@ -85,13 +86,17 @@ jobs:
 
             - name: Check conventional commit
               shell: bash
+              env:
+                  PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+                  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+                  PUSHER_NAME: ${{ github.event.pusher.name }}
               run: |
-                  if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-                    git config --global user.name "${{ github.event.pull_request.user.login }}"
-                    commit=$(git log --format=%B -n 1 ${{ github.event.pull_request.head.sha }})
+                  if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+                    git config --global user.name "$PR_AUTHOR"
+                    commit=$(git log --format=%B -n 1 "$PR_HEAD_SHA")
                   else
-                    git config --global user.name "${{ github.event.pusher.name }}"
-                    commit=$(git log --format=%B -n 1 ${{ github.sha }})
+                    git config --global user.name "$PUSHER_NAME"
+                    commit=$(git log --format=%B -n 1 "$GITHUB_SHA")
                   fi
                   git config --global user.email "temp_email@juspay.in"
                   cog verify "$commit"
@@ -116,6 +121,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Restore cache (if present)
@@ -202,6 +208,8 @@ jobs:
         steps:
             - name: Checkout code
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
 
             - name: Restore cache (if present)
               uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -277,6 +285,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Install postgres libs
@@ -365,6 +374,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Install Rust
@@ -394,6 +404,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
             - name: Install Smithy CLI

@@ -7,7 +7,7 @@ use actix_web::{
 use casbin::{MgmtApi, RbacApi};
 use diesel::{
     ExpressionMethods, RunQueryDsl,
-    query_dsl::methods::{FilterDsl, OrderDsl, SelectDsl},
+    query_dsl::methods::{OrderDsl, SelectDsl},
 };
 use superposition_derives::{authorized, declare_resource};
 use superposition_macros::{bad_argument, unexpected_error};
@@ -20,7 +20,7 @@ use superposition_types::{
             PolicyRequest,
         },
     },
-    database::superposition_schema::superposition::{organisations, workspaces},
+    database::superposition_schema::superposition::organisations,
     result as superposition,
 };
 
@@ -29,7 +29,7 @@ use crate::{
         AuthZDomain, AuthZManager,
         casbin::{CasbinPolicyEngine, domain_matcher},
     },
-    service::types::{DbConnection, OrganisationId},
+    service::types::DbConnection,
 };
 
 declare_resource!(Auth);
@@ -61,7 +61,6 @@ pub fn org_endpoints() -> Scope {
         .service(add_domain_action_group_handler)
         .service(delete_domain_action_group_handler)
         .service(list_domain_action_group_handler)
-        .service(backfill_workspaces_handler)
         .service(list_resource_action_map_handler)
     // .service(get_roles_for_user_handler)
     // .service(get_users_for_role_handler)
@@ -518,35 +517,4 @@ async fn backfill_orgs_handler(
     .await?;
 
     Ok(HttpResponse::Ok().body("Org backfill completed"))
-}
-
-#[authorized]
-#[post("/backfill")]
-async fn backfill_workspaces_handler(
-    data: Data<AuthZManager>,
-    org_id: OrganisationId,
-    db_conn: DbConnection,
-) -> superposition::Result<HttpResponse> {
-    let DbConnection(mut conn) = db_conn;
-    let data = data.try_get_casbin_policy_engine()?;
-
-    let workspaces = workspaces::table
-        .filter(workspaces::organisation_id.eq(org_id.to_string()))
-        .select((
-            workspaces::workspace_schema_name,
-            workspaces::workspace_admin_email,
-        ))
-        .get_results::<(String, String)>(&mut conn)?;
-
-    data.enforcer_mut(async |enforcer| {
-        for (schema_name, admin_email) in workspaces {
-            CasbinPolicyEngine::add_workspace_admin(enforcer, &schema_name, admin_email)
-                .await
-                .map_err(|e| unexpected_error!("{}", e))?;
-        }
-        Ok(())
-    })
-    .await?;
-
-    Ok(HttpResponse::Ok().body("Workspace backfill completed"))
 }
