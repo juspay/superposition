@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## service_utils-v0.46.5 - 2026-12-02
+#### Bug Fixes
+- casbin org matching logic with glob (#1193) - (bf73140) - Ayush Jain
+- add missing read actions to casbin seed policies (#1192) - (34ea272) - sauraww
+
+- - -
+
 ## service_utils-v0.46.4 - 2026-11-23
 #### Bug Fixes
 - import deno dependencies (#1191) - (8ab1995) - Datron
