@@ -7,7 +7,9 @@ use std::{
 use fred::{
     clients::RedisPool,
     interfaces::ClientLike,
-    types::{ConnectionConfig, PerformanceConfig, ReconnectPolicy, RedisConfig},
+    types::{
+        ConnectionConfig, PerformanceConfig, ReconnectPolicy, RedisConfig, ReplicaConfig,
+    },
 };
 use kronos_common::tenant::SchemaProvider;
 use kronos_worker::{
@@ -56,8 +58,10 @@ pub async fn get(
         Ok(redis_url) if !redis_url.is_empty() => {
             let redis_pool_size = get_from_env_or_default("REDIS_POOL_SIZE", 10);
             let redis_max_attempts = get_from_env_or_default("REDIS_MAX_ATTEMPTS", 10);
+            let redis_command_timeout =
+                get_from_env_or_default("REDIS_COMMAND_TIMEOUT", 300); // in ms
             let redis_connection_timeout =
-                get_from_env_or_default("REDIS_CONN_TIMEOUT", 1000);
+                get_from_env_or_default("REDIS_CONN_TIMEOUT", 1000); // in ms
             let config = RedisConfig::from_url(&redis_url).unwrap_or_else(|_| {
                 panic!("Failed to create RedisConfig from url {}", redis_url)
             });
@@ -66,10 +70,14 @@ pub async fn get(
                 config,
                 Some(PerformanceConfig {
                     auto_pipeline: true,
+                    default_command_timeout: Duration::from_millis(redis_command_timeout),
                     ..Default::default()
                 }),
                 Some(ConnectionConfig {
                     connection_timeout: Duration::from_millis(redis_connection_timeout),
+                    // Route read-only commands to cluster replicas (round-robin,
+                    // falls back to primary if no replica is available).
+                    replica: ReplicaConfig::default(),
                     ..Default::default()
                 }),
                 Some(reconnect_policy),
