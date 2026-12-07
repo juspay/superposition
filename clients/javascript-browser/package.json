@@ -28,7 +28,7 @@
         "babel-polyfill": "^6.26.0",
         "babel-preset-es2015": "^6.24.1",
         "babel-preset-stage-0": "^6.24.1",
-        "eslint": "^8.47.0",
+        "eslint": "^10.16.0",
         "ts-loader": "^9.4.4",
         "typescript": "^4.9.5",
         "webpack": "^5.105.0",
