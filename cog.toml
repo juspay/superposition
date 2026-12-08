@@ -37,3 +37,4 @@ superposition_derives = { path = "crates/superposition_derives" }
 superposition_core = { path = "crates/superposition_core" }
 superposition_provider = { path = "crates/superposition_provider" }
 superposition_sdk = { path = "crates/superposition_sdk" }
+superposition = { path = "crates/superposition" }

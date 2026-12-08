@@ -77,7 +77,6 @@ pub async fn get(
                     connection_timeout: Duration::from_millis(redis_connection_timeout),
                     // Route read-only commands to cluster replicas (round-robin,
                     // falls back to primary if no replica is available).
-                    // superposition supports cluster-mode with read replicas
                     replica: ReplicaConfig::default(),
                     ..Default::default()
                 }),
