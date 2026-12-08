@@ -2,6 +2,17 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.121.0 - 2026-12-08
+### Package updates
+- superposition bumped to superposition-v0.1.0
+### Global changes
+#### Bug Fixes
+- add superposition server to cog.toml (#1201) - (ee49fba) - Datron
+#### Features
+- **(redis)** support read replicas and command timeouts (#1195) - (ea61373) - Datron
+
+- - -
+
 ## v0.120.2 - 2026-12-02
 ### Package updates
 - service_utils bumped to service_utils-v0.46.5
