@@ -89,6 +89,7 @@ where
         // this block is so that the client connection is dropped
         // before we move on to parsing the config
         let data = client
+            .replicas()
             .get::<String, String>(key_name.clone())
             .await
             .map_err(|e| {

@@ -77,7 +77,10 @@ pub async fn get(
                     connection_timeout: Duration::from_millis(redis_connection_timeout),
                     // Route read-only commands to cluster replicas (round-robin,
                     // falls back to primary if no replica is available).
-                    replica: ReplicaConfig::default(),
+                    replica: ReplicaConfig {
+                        primary_fallback: true,
+                        ..Default::default()
+                    },
                     ..Default::default()
                 }),
                 Some(reconnect_policy),
