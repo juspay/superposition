@@ -2,6 +2,16 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.121.1 - 2026-12-09
+### Package updates
+- service_utils bumped to service_utils-v0.46.6
+- superposition bumped to superposition-v0.1.1
+### Global changes
+#### Bug Fixes
+- request/response header logging in dev environment (#1202) - (8073b86) - Ayush Jain
+
+- - -
+
 ## v0.121.0 - 2026-12-08
 ### Package updates
 - superposition bumped to superposition-v0.1.0
