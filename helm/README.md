@@ -160,6 +160,23 @@ resources:
     memory: 512Mi
 ```
 
+### Pod disruption budget and multi-AZ scheduling
+
+Enable either feature independently. This example runs two replicas, allows one voluntary eviction at a time, and prefers to place the replicas in different zones.
+
+```yaml
+replicaCount: 2
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+multiAz:
+  enabled: true
+```
+
+With autoscaling, set `autoscaling.minReplicas` to at least 2 to retain a replica during a drain. An enabled budget with both limits unset defaults to `minAvailable: "50%"`. Kubernetes rounds that minimum up, so a single-replica release blocks voluntary eviction of its healthy pod.
+
+Zone spreading requires eligible nodes in multiple zones labeled with `topology.kubernetes.io/zone` and a cluster that supports pod topology spread (stable in Kubernetes 1.19). Set `multiAz.whenUnsatisfiable` to `DoNotSchedule` to enforce the skew limit, which can leave pods pending.
+
 ## Post-Deployment Verification
 
 After deployment, verify Superposition is working:
@@ -236,9 +253,16 @@ kubectl logs -f deployment/superposition -n superposition
 | istio.virtualService.http | list | `[]` |  |
 | livenessProbe.httpGet.path | string | `"/"` |  |
 | livenessProbe.httpGet.port | string | `"http"` |  |
+| multiAz.enabled | bool | `false` | Spread this release's pods across availability zones, independently of the disruption budget. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label that identifies each topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement or DoNotSchedule to enforce the skew limit. |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
+| podDisruptionBudget.enabled | bool | `false` | Limit voluntary disruptions to this release's pods. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | podLabels | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
 | readinessProbe.httpGet.path | string | `"/"` |  |

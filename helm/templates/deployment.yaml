@@ -23,6 +23,21 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- $multiAz := .Values.multiAz | default dict }}
+      {{- if eq $multiAz.enabled true }}
+      {{- /* Older releases upgraded with --reuse-values can lack these defaults. */}}
+      {{- $spread := mergeOverwrite (dict
+            "maxSkew" 1
+            "topologyKey" "topology.kubernetes.io/zone"
+            "whenUnsatisfiable" "ScheduleAnyway") $multiAz }}
+      topologySpreadConstraints:
+        - maxSkew: {{ $spread.maxSkew | toJson }}
+          topologyKey: {{ $spread.topologyKey | quote }}
+          whenUnsatisfiable: {{ $spread.whenUnsatisfiable | quote }}
+          labelSelector:
+            matchLabels:
+              {{- include "superposition.selectorLabels" . | nindent 14 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
