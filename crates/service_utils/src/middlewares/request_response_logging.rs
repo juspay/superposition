@@ -16,8 +16,38 @@ use std::task::{Context, Poll};
 use std::time::Instant;
 use tracing::{info, trace, warn};
 
-#[derive(Default)]
-pub struct RequestResponseLogger;
+use crate::service::types::AppEnv;
+
+const MASKED_HEADERS: [&str; 3] = ["authorization", "cookie", "set-cookie"];
+
+fn format_headers<'a>(
+    headers: impl Iterator<Item = (&'a str, &'a str)>,
+    mask: bool,
+) -> String {
+    headers
+        .map(|(name, value)| {
+            if mask && MASKED_HEADERS.contains(&name) {
+                format!("{name}: ***")
+            } else {
+                format!("{name}: {value}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[derive(Clone, Copy)]
+pub struct RequestResponseLogger {
+    mask_headers: bool,
+}
+
+impl RequestResponseLogger {
+    pub fn new(app_env: AppEnv) -> Self {
+        Self {
+            mask_headers: !matches!(app_env, AppEnv::DEV),
+        }
+    }
+}
 
 // Custom body wrapper for logging request/response bodies
 pub struct LoggingBody<B> {
@@ -26,16 +56,23 @@ pub struct LoggingBody<B> {
     body_bytes: Vec<u8>,
     consumed: bool,
     start_time: Instant,
+    mask_headers: bool,
 }
 
 impl<B> LoggingBody<B> {
-    fn new(body: B, headers: HashMap<String, String>, start_time: Instant) -> Self {
+    fn new(
+        body: B,
+        headers: HashMap<String, String>,
+        start_time: Instant,
+        mask_headers: bool,
+    ) -> Self {
         Self {
             inner: body,
             headers,
             body_bytes: Vec::new(),
             consumed: false,
             start_time,
+            mask_headers,
         }
     }
 }
@@ -78,6 +115,10 @@ where
                         "(non-JSON response body omitted)".to_string()
                     };
                     trace!(
+                        headers = %format_headers(
+                            this.headers.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+                            this.mask_headers,
+                        ),
                         body = %response_body,
                         "ResponseSignal"
                     );
@@ -105,12 +146,14 @@ where
     fn new_transform(&self, service: S) -> Self::Future {
         ok(RequestResponseLoggerMiddleware {
             service: Rc::new(service),
+            mask_headers: self.mask_headers,
         })
     }
 }
 
 pub struct RequestResponseLoggerMiddleware<S> {
     service: Rc<S>,
+    mask_headers: bool,
 }
 
 impl<S, B> Service<ServiceRequest> for RequestResponseLoggerMiddleware<S>
@@ -127,6 +170,7 @@ where
 
     fn call(&self, req: ServiceRequest) -> Self::Future {
         let service = self.service.clone();
+        let mask_headers = self.mask_headers;
 
         Box::pin(async move {
             let mut res: ServiceResponse<B>;
@@ -167,6 +211,13 @@ where
                 } else {
                     query_string.clone()
                 },
+                headers = %format_headers(
+                    http_req
+                        .headers()
+                        .iter()
+                        .filter_map(|(n, v)| v.to_str().ok().map(|v| (n.as_str(), v))),
+                    mask_headers,
+                ),
                 body = %request_body,
                 "RequestSignal"
             );
@@ -200,8 +251,9 @@ where
                 })
                 .collect();
 
-            let logged_res = res
-                .map_body(|_, body| LoggingBody::new(body, response_headers, start_time));
+            let logged_res = res.map_body(|_, body| {
+                LoggingBody::new(body, response_headers, start_time, mask_headers)
+            });
 
             Ok(logged_res)
         })

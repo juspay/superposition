@@ -3,7 +3,7 @@ version: "3.8"
 services:
     # PostgreSQL Database for Keycloak
     postgres:
-        image: postgres:15
+        image: postgres:17
         container_name: keycloak-postgres
         environment:
             POSTGRES_DB: keycloak

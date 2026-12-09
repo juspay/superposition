@@ -370,7 +370,7 @@ async fn main() -> Result<()> {
                 Compress::default(),
             ))
             // Conditionally add request/response logging middleware for development
-            .wrap(RequestResponseLogger)
+            .wrap(RequestResponseLogger::new(app_env))
             // RequestMetrics middleware gated by SUPERPOSITION_METRICS_ENABLED.
             // When obs is disabled the underlying provider is a fresh no-op
             // and Condition short-circuits per-request anyway.
