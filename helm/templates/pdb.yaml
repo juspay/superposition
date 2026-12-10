@@ -1,0 +1,23 @@
+{{- $pdb := .Values.podDisruptionBudget | default dict -}}
+{{- if eq $pdb.enabled true }}
+{{- if and (ne $pdb.minAvailable nil) (ne $pdb.maxUnavailable nil) }}
+{{- fail "podDisruptionBudget: set only one of minAvailable and maxUnavailable" }}
+{{- end }}
+apiVersion: {{ semverCompare ">=1.21-0" .Capabilities.KubeVersion.Version | ternary "policy/v1" "policy/v1beta1" }}
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "superposition.fullname" . }}
+  labels:
+    {{- include "superposition.labels" . | nindent 4 }}
+spec:
+  {{- if ne $pdb.maxUnavailable nil }}
+  maxUnavailable: {{ $pdb.maxUnavailable | toJson }}
+  {{- else if ne $pdb.minAvailable nil }}
+  minAvailable: {{ $pdb.minAvailable | toJson }}
+  {{- else }}
+  minAvailable: "50%"
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "superposition.selectorLabels" . | nindent 6 }}
+{{- end }}

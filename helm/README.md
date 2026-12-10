@@ -57,6 +57,35 @@ secrets:
   db_password: "your-password"
 ```
 
+### External Secrets Operator
+
+To supply application credentials from an external store, install External Secrets Operator (ESO) with the `external-secrets.io/v1` API and configure a `SecretStore` in the release namespace or a `ClusterSecretStore`. This example reads one database password and imports a second set of environment variables.
+
+```yaml
+externalSecretsOperator:
+  enabled: true
+  secretStore:
+    name: platform-secrets
+    kind: SecretStore
+  externalSecrets:
+    secrets:
+      - name: superposition-database
+        targetName: superposition-db-env
+        data:
+          - secretKey: DB_PASSWORD
+            remoteRef:
+              key: apps/superposition/database
+              property: password
+      - name: superposition-runtime
+        dataFrom:
+          - extract:
+              key: apps/superposition/runtime
+```
+
+Each entry creates an ExternalSecret in the release namespace. Give its name and target a release-specific name when installing multiple releases in one namespace. The target name defaults to the ExternalSecret name, the refresh interval to `1h`, and the creation policy to `Owner`. Set `refreshInterval` or `creationPolicy` per entry to override them. Use `Merge` for an existing target Secret and supply distinct keys when merging into the Helm-managed Secret.
+
+The Deployment loads the chart ConfigMap, the chart Secret, then each additional target Secret in the order it first appears. For duplicate environment keys, the last source wins. Use the environment variable names the application expects, such as `DB_PASSWORD`, and the value format required by its configured secrets backend. Pods wait for their target Secrets on startup. After ESO refreshes a Secret, restart the Deployment to reload environment variables.
+
 ### Application Settings
 
 Configure core application settings:
@@ -160,6 +189,23 @@ resources:
     memory: 512Mi
 ```
 
+### Pod disruption budget and multi-AZ scheduling
+
+Enable either feature independently. This example runs two replicas, allows one voluntary eviction at a time, and prefers to place the replicas in different zones.
+
+```yaml
+replicaCount: 2
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+multiAz:
+  enabled: true
+```
+
+With autoscaling, set `autoscaling.minReplicas` to at least 2 to retain a replica during a drain. An enabled budget with both limits unset defaults to `minAvailable: "50%"`. Kubernetes rounds that minimum up, so a single-replica release blocks voluntary eviction of its healthy pod.
+
+Zone spreading requires eligible nodes in multiple zones labeled with `topology.kubernetes.io/zone` and a cluster that supports pod topology spread (stable in Kubernetes 1.19). Set `multiAz.whenUnsatisfiable` to `DoNotSchedule` to enforce the skew limit, which can leave pods pending.
+
 ## Post-Deployment Verification
 
 After deployment, verify Superposition is working:
@@ -211,6 +257,10 @@ kubectl logs -f deployment/superposition -n superposition
 | configs.superposition_version | string | `"v0.1.0"` |  |
 | configs.tenant_middleware_exclusion_list | string | `"/health,/assets/favicon.ico,/pkg/frontend.js,/pkg,/pkg/frontend_bg.wasm,/pkg/tailwind.css,/pkg/style.css,/assets,/admin,/oidc/login,/admin/organisations,/organisations,/organisations/switch/{organisation_id},/"` |  |
 | configs.worker_id | int | `1` |  |
+| externalSecretsOperator.enabled | bool | `false` | Create ExternalSecret resources and load their target Secrets into the application environment. |
+| externalSecretsOperator.externalSecrets.secrets | list | `[]` | ExternalSecrets in environment precedence order. Each entry needs a name and data or dataFrom. |
+| externalSecretsOperator.secretStore.kind | string | `"ClusterSecretStore"` | Use ClusterSecretStore or a SecretStore in the release namespace. |
+| externalSecretsOperator.secretStore.name | string | `""` | Name of an existing ESO store. |
 | fullnameOverride | string | `""` |  |
 | global.affinity | object | `{}` |  |
 | global.annotations | object | `{}` |  |
@@ -236,9 +286,16 @@ kubectl logs -f deployment/superposition -n superposition
 | istio.virtualService.http | list | `[]` |  |
 | livenessProbe.httpGet.path | string | `"/"` |  |
 | livenessProbe.httpGet.port | string | `"http"` |  |
+| multiAz.enabled | bool | `false` | Spread this release's pods across availability zones, independently of the disruption budget. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label that identifies each topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement or DoNotSchedule to enforce the skew limit. |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
+| podDisruptionBudget.enabled | bool | `false` | Limit voluntary disruptions to this release's pods. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | podLabels | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
 | readinessProbe.httpGet.path | string | `"/"` |  |

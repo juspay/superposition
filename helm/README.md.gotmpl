@@ -62,6 +62,35 @@ secrets:
   db_password: "your-password"
 ```
 
+### External Secrets Operator
+
+To supply application credentials from an external store, install External Secrets Operator (ESO) with the `external-secrets.io/v1` API and configure a `SecretStore` in the release namespace or a `ClusterSecretStore`. This example reads one database password and imports a second set of environment variables.
+
+```yaml
+externalSecretsOperator:
+  enabled: true
+  secretStore:
+    name: platform-secrets
+    kind: SecretStore
+  externalSecrets:
+    secrets:
+      - name: superposition-database
+        targetName: superposition-db-env
+        data:
+          - secretKey: DB_PASSWORD
+            remoteRef:
+              key: apps/superposition/database
+              property: password
+      - name: superposition-runtime
+        dataFrom:
+          - extract:
+              key: apps/superposition/runtime
+```
+
+Each entry creates an ExternalSecret in the release namespace. Give its name and target a release-specific name when installing multiple releases in one namespace. The target name defaults to the ExternalSecret name, the refresh interval to `1h`, and the creation policy to `Owner`. Set `refreshInterval` or `creationPolicy` per entry to override them. Use `Merge` for an existing target Secret and supply distinct keys when merging into the Helm-managed Secret.
+
+The Deployment loads the chart ConfigMap, the chart Secret, then each additional target Secret in the order it first appears. For duplicate environment keys, the last source wins. Use the environment variable names the application expects, such as `DB_PASSWORD`, and the value format required by its configured secrets backend. Pods wait for their target Secrets on startup. After ESO refreshes a Secret, restart the Deployment to reload environment variables.
+
 ### Application Settings
 
 Configure core application settings:
@@ -164,6 +193,23 @@ resources:
     cpu: 500m
     memory: 512Mi
 ```
+
+### Pod disruption budget and multi-AZ scheduling
+
+Enable either feature independently. This example runs two replicas, allows one voluntary eviction at a time, and prefers to place the replicas in different zones.
+
+```yaml
+replicaCount: 2
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+multiAz:
+  enabled: true
+```
+
+With autoscaling, set `autoscaling.minReplicas` to at least 2 to retain a replica during a drain. An enabled budget with both limits unset defaults to `minAvailable: "50%"`. Kubernetes rounds that minimum up, so a single-replica release blocks voluntary eviction of its healthy pod.
+
+Zone spreading requires eligible nodes in multiple zones labeled with `topology.kubernetes.io/zone` and a cluster that supports pod topology spread (stable in Kubernetes 1.19). Set `multiAz.whenUnsatisfiable` to `DoNotSchedule` to enforce the skew limit, which can leave pods pending.
 
 ## Post-Deployment Verification
 

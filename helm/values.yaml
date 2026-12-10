@@ -12,6 +12,24 @@ global:
 # This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
 replicaCount: 1
 
+podDisruptionBudget:
+  # -- Limit voluntary disruptions to this release's pods.
+  enabled: false
+  # -- Minimum available pods (count or percentage). Defaults to 50% when both limits are unset.
+  minAvailable: null
+  # -- Maximum unavailable pods (count or percentage). Set only one of the two limits.
+  maxUnavailable: null
+
+multiAz:
+  # -- Spread this release's pods across availability zones, independently of the disruption budget.
+  enabled: false
+  # -- Node label that identifies each topology domain.
+  topologyKey: topology.kubernetes.io/zone
+  # -- Maximum difference in matching pod counts between eligible topology domains.
+  maxSkew: 1
+  # -- Use ScheduleAnyway to prefer even placement or DoNotSchedule to enforce the skew limit.
+  whenUnsatisfiable: ScheduleAnyway
+
 # This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
 image:
   registry: ghcr.io/juspay
@@ -77,6 +95,18 @@ secrets:
   db_password: ""
   superposition_token: ""
   oidc_client_secret: "" # if using OIDC as auth provider
+
+externalSecretsOperator:
+  # -- Create ExternalSecret resources and load their target Secrets into the application environment.
+  enabled: false
+  secretStore:
+    # -- Name of an existing ESO store.
+    name: ""
+    # -- Use ClusterSecretStore or a SecretStore in the release namespace.
+    kind: ClusterSecretStore
+  externalSecrets:
+    # -- ExternalSecrets in environment precedence order. Each entry needs a name and data or dataFrom.
+    secrets: []
 
 # This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
 serviceAccount:
