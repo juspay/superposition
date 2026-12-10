@@ -20,7 +20,7 @@ use superposition_types::{
 
 use crate::{
     api::functions::helpers::inject_secrets_and_variables_into_code,
-    function_sandbox::runtime_options,
+    function_sandbox::{EgressPolicy, runtime_options},
 };
 
 const FUNCTION_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -90,11 +90,12 @@ pub fn run_js_function(
     code: FunctionCode,
     args: FunctionExecutionRequest,
     runtime_version: FunctionRuntimeVersion,
+    egress: EgressPolicy,
 ) -> Result<FunctionExecutionResponse, (String, Option<String>)> {
     let wrapped_code = generate_wrapped_code(&code);
     let module = Module::new("function.js", &wrapped_code);
 
-    let runtime_options = runtime_options(FUNCTION_TIMEOUT);
+    let runtime_options = runtime_options(egress, FUNCTION_TIMEOUT);
 
     let mut runtime = Runtime::new(runtime_options).map_err(|e| {
         let err_str = e.to_string();
@@ -159,7 +160,12 @@ pub fn execute_fn(
         (err.to_string(), None)
     })?;
 
-    run_js_function(code, args.clone(), runtime_version)
+    run_js_function(
+        code,
+        args.clone(),
+        runtime_version,
+        EgressPolicy::new(&workspace_context.settings.allowed_function_hosts),
+    )
 }
 
 pub fn compile_fn(
@@ -177,7 +183,8 @@ pub fn compile_fn(
     })?;
 
     let module = Module::new("type_check.js", &type_check_code);
-    let runtime_options = runtime_options(FUNCTION_TIMEOUT);
+    // Only loads the module to check it; never needs the network.
+    let runtime_options = runtime_options(EgressPolicy::deny_all(), FUNCTION_TIMEOUT);
 
     let mut runtime = Runtime::new(runtime_options).map_err(|e| {
         let err_str = e.to_string();
@@ -267,22 +274,23 @@ mod tests {
     fn functions_run_sandboxed() {
         let code = FunctionCode(
             r#"async function execute() {
-                let importResult;
-                try { await import("https://example.com/m.js"); importResult = "ALLOWED"; }
-                catch (e) { importResult = e.message; }
-                return typeof Deno + " | " + importResult;
+                let fetchResult;
+                try { await fetch("http://169.254.169.254/"); fetchResult = "ALLOWED"; }
+                catch (e) { fetchResult = e.message; }
+                return typeof Deno + " | " + fetchResult;
             }"#
             .to_string(),
         );
         let args = FunctionExecutionRequest::ChangeReasonValidationFunctionRequest {
             change_reason: ChangeReason::default(),
         };
-        let out = run_js_function(code, args, FunctionRuntimeVersion::V1)
+        let egress = EgressPolicy::new(&["example.com".to_string()]);
+        let out = run_js_function(code, args, FunctionRuntimeVersion::V1, egress)
             .unwrap_or_else(|(e, _)| panic!("{e}"))
             .fn_output;
         assert_eq!(
             out,
-            "undefined | Importing modules ('https://example.com/m.js') is not allowed from functions"
+            "undefined | Network access to '169.254.169.254' is not allowed from functions"
         );
     }
 
@@ -298,9 +306,14 @@ mod tests {
         let args = FunctionExecutionRequest::ChangeReasonValidationFunctionRequest {
             change_reason: ChangeReason::default(),
         };
-        let out = run_js_function(code, args, FunctionRuntimeVersion::V1)
-            .unwrap_or_else(|(e, _)| panic!("{e}"))
-            .fn_output;
+        let out = run_js_function(
+            code,
+            args,
+            FunctionRuntimeVersion::V1,
+            EgressPolicy::deny_all(),
+        )
+        .unwrap_or_else(|(e, _)| panic!("{e}"))
+        .fn_output;
         assert_eq!(out, "undefined,function,function,function");
     }
 }

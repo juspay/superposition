@@ -22,6 +22,7 @@ Workspaces are isolated configuration environments within an [organisation](./or
 | `auto_populate_control` | Boolean | Auto-populate control variants in experiments |
 | `enable_context_validation` | Boolean | Enable context validation functions |
 | `enable_change_reason_validation` | Boolean | Enable change reason validation |
+| `allowed_function_hosts` | String[] | Hosts that functions may call with `fetch` (see [Function network access](#function-network-access)) |
 
 ## Workspace Status
 
@@ -92,6 +93,25 @@ API requests to workspace resources require two headers:
 - `x-workspace` — The workspace name
 
 These headers identify which workspace to operate on.
+
+## Function Network Access
+
+Functions run on the Superposition server, so their network access is restricted. A function can `fetch` only hosts listed in the workspace's `allowed_function_hosts`. **An empty list (the default) blocks all network access from functions.**
+
+Each entry is either:
+
+- an exact hostname, such as `api.example.com`, or
+- a wildcard for subdomains, such as `*.example.com`. This matches `a.example.com` and `a.b.example.com`, but not `example.com` itself.
+
+IP addresses, schemes, ports, paths and single-label names (`localhost`) are not accepted. URLs with an IP address instead of a hostname are always refused.
+
+Even for allowlisted hosts, a request is refused if the hostname resolves to a private, loopback, link-local or cloud metadata address. Redirects are checked the same way at every hop.
+
+```bash
+curl -X PATCH "$HOST/workspaces/my-workspace" \
+  -H "x-org-id: $ORG_ID" -H "Content-Type: application/json" \
+  -d '{"allowed_function_hosts": ["api.example.com", "*.partner.io"]}'
+```
 
 ## Encryption
 
