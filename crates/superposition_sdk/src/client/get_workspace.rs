@@ -23,6 +23,7 @@ impl super::Client {
     ///   - [`auto_populate_control(bool)`](crate::operation::get_workspace::GetWorkspaceOutput::auto_populate_control): (undocumented)
     ///   - [`enable_context_validation(bool)`](crate::operation::get_workspace::GetWorkspaceOutput::enable_context_validation): (undocumented)
     ///   - [`enable_change_reason_validation(bool)`](crate::operation::get_workspace::GetWorkspaceOutput::enable_change_reason_validation): (undocumented)
+    ///   - [`allowed_function_hosts(Vec::<String>)`](crate::operation::get_workspace::GetWorkspaceOutput::allowed_function_hosts): Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
     ///   - [`workspace_lock(Option<WorkspaceLock>)`](crate::operation::get_workspace::GetWorkspaceOutput::workspace_lock): Metadata for an active workspace write lock. Present only while another write operation is holding the workspace lease.
                             /// - On failure, responds with [`SdkError<GetWorkspaceError>`](crate::operation::get_workspace::GetWorkspaceError)
     pub fn get_workspace(&self) -> crate::operation::get_workspace::builders::GetWorkspaceFluentBuilder {

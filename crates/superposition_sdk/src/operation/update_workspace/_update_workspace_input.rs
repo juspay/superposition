@@ -25,6 +25,8 @@ pub struct UpdateWorkspaceInput  {
     pub enable_context_validation: ::std::option::Option<bool>,
     #[allow(missing_docs)] // documentation missing in model
     pub enable_change_reason_validation: ::std::option::Option<bool>,
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub allowed_function_hosts: ::std::option::Option<::std::vec::Vec::<::std::string::String>>,
 }
 impl  UpdateWorkspaceInput  {
     #[allow(missing_docs)] // documentation missing in model
@@ -74,6 +76,13 @@ impl  UpdateWorkspaceInput  {
     pub fn enable_change_reason_validation(&self) -> ::std::option::Option<bool> {
         self.enable_change_reason_validation
     }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    ///
+    /// If no value was sent for this field, a default will be set. If you want to determine if no value was sent, use `.allowed_function_hosts.is_none()`.
+    pub fn allowed_function_hosts(&self) -> &[::std::string::String] {
+        self.allowed_function_hosts.as_deref()
+        .unwrap_or_default()
+    }
 }
 impl UpdateWorkspaceInput {
     /// Creates a new builder-style object to manufacture [`UpdateWorkspaceInput`](crate::operation::update_workspace::UpdateWorkspaceInput).
@@ -97,6 +106,7 @@ pub struct UpdateWorkspaceInputBuilder {
     pub(crate) auto_populate_control: ::std::option::Option<bool>,
     pub(crate) enable_context_validation: ::std::option::Option<bool>,
     pub(crate) enable_change_reason_validation: ::std::option::Option<bool>,
+    pub(crate) allowed_function_hosts: ::std::option::Option<::std::vec::Vec::<::std::string::String>>,
 }
 impl UpdateWorkspaceInputBuilder {
     #[allow(missing_docs)] // documentation missing in model
@@ -249,6 +259,25 @@ impl UpdateWorkspaceInputBuilder {
     pub fn get_enable_change_reason_validation(&self) -> &::std::option::Option<bool> {
         &self.enable_change_reason_validation
     }
+    /// Appends an item to `allowed_function_hosts`.
+    ///
+    /// To override the contents of this collection use [`set_allowed_function_hosts`](Self::set_allowed_function_hosts).
+    ///
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn allowed_function_hosts(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        let mut v = self.allowed_function_hosts.unwrap_or_default();
+                        v.push(input.into());
+                        self.allowed_function_hosts = ::std::option::Option::Some(v);
+                        self
+    }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn set_allowed_function_hosts(mut self, input: ::std::option::Option<::std::vec::Vec::<::std::string::String>>) -> Self {
+        self.allowed_function_hosts = input; self
+    }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn get_allowed_function_hosts(&self) -> &::std::option::Option<::std::vec::Vec::<::std::string::String>> {
+        &self.allowed_function_hosts
+    }
     /// Consumes the builder and constructs a [`UpdateWorkspaceInput`](crate::operation::update_workspace::UpdateWorkspaceInput).
     pub fn build(self) -> ::std::result::Result<crate::operation::update_workspace::UpdateWorkspaceInput, ::aws_smithy_types::error::operation::BuildError> {
         ::std::result::Result::Ok(
@@ -274,6 +303,8 @@ impl UpdateWorkspaceInputBuilder {
                 enable_context_validation: self.enable_context_validation
                 ,
                 enable_change_reason_validation: self.enable_change_reason_validation
+                ,
+                allowed_function_hosts: self.allowed_function_hosts
                 ,
             }
         )

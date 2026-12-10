@@ -1866,6 +1866,11 @@ export interface CreateWorkspaceRequest {
   auto_populate_control?: boolean | undefined;
   enable_context_validation?: boolean | undefined;
   enable_change_reason_validation?: boolean | undefined;
+  /**
+   * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+   * @public
+   */
+  allowed_function_hosts?: (string)[] | undefined;
 }
 
 /**
@@ -1894,6 +1899,12 @@ export interface WorkspaceResponse {
   auto_populate_control: boolean | undefined;
   enable_context_validation: boolean | undefined;
   enable_change_reason_validation: boolean | undefined;
+  /**
+   * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+   * @public
+   */
+  allowed_function_hosts: (string)[] | undefined;
+
   /**
    * Metadata for an active workspace write lock. Present only while another write operation is holding the workspace lease.
    * @public
@@ -3312,4 +3323,9 @@ export interface UpdateWorkspaceRequest {
   auto_populate_control?: boolean | undefined;
   enable_context_validation?: boolean | undefined;
   enable_change_reason_validation?: boolean | undefined;
+  /**
+   * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+   * @public
+   */
+  allowed_function_hosts?: (string)[] | undefined;
 }

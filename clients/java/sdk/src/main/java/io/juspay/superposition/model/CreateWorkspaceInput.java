@@ -1,6 +1,8 @@
 
 package io.juspay.superposition.model;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import software.amazon.smithy.java.core.schema.PreludeSchemas;
 import software.amazon.smithy.java.core.schema.PresenceTracker;
@@ -35,6 +37,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
         .putMember("auto_populate_control", PreludeSchemas.BOOLEAN)
         .putMember("enable_context_validation", PreludeSchemas.BOOLEAN)
         .putMember("enable_change_reason_validation", PreludeSchemas.BOOLEAN)
+        .putMember("allowed_function_hosts", SharedSchemas.STRING_LIST)
         .build();
 
     private static final Schema $SCHEMA_ORG_ID = $SCHEMA.member("org_id");
@@ -46,6 +49,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
     private static final Schema $SCHEMA_AUTO_POPULATE_CONTROL = $SCHEMA.member("auto_populate_control");
     private static final Schema $SCHEMA_ENABLE_CONTEXT_VALIDATION = $SCHEMA.member("enable_context_validation");
     private static final Schema $SCHEMA_ENABLE_CHANGE_REASON_VALIDATION = $SCHEMA.member("enable_change_reason_validation");
+    private static final Schema $SCHEMA_ALLOWED_FUNCTION_HOSTS = $SCHEMA.member("allowed_function_hosts");
 
     private final transient String orgId;
     private final transient String workspaceAdminEmail;
@@ -56,6 +60,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
     private final transient Boolean autoPopulateControl;
     private final transient Boolean enableContextValidation;
     private final transient Boolean enableChangeReasonValidation;
+    private final transient List<String> allowedFunctionHosts;
 
     private CreateWorkspaceInput(Builder builder) {
         this.orgId = builder.orgId;
@@ -67,6 +72,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
         this.autoPopulateControl = builder.autoPopulateControl;
         this.enableContextValidation = builder.enableContextValidation;
         this.enableChangeReasonValidation = builder.enableChangeReasonValidation;
+        this.allowedFunctionHosts = builder.allowedFunctionHosts == null ? null : Collections.unmodifiableList(builder.allowedFunctionHosts);
     }
 
     public String orgId() {
@@ -109,6 +115,22 @@ public final class CreateWorkspaceInput implements SerializableStruct {
         return enableChangeReasonValidation;
     }
 
+    /**
+     * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname
+     * (api.example.com) or a wildcard for its subdomains (&#42;.example.com). An empty list blocks all
+     * network access from functions.
+     */
+    public List<String> allowedFunctionHosts() {
+        if (allowedFunctionHosts == null) {
+            return Collections.emptyList();
+        }
+        return allowedFunctionHosts;
+    }
+
+    public boolean hasAllowedFunctionHosts() {
+        return allowedFunctionHosts != null;
+    }
+
     @Override
     public String toString() {
         return ToStringSerializer.serialize(this);
@@ -131,12 +153,13 @@ public final class CreateWorkspaceInput implements SerializableStruct {
                && Objects.equals(this.allowExperimentSelfApproval, that.allowExperimentSelfApproval)
                && Objects.equals(this.autoPopulateControl, that.autoPopulateControl)
                && Objects.equals(this.enableContextValidation, that.enableContextValidation)
-               && Objects.equals(this.enableChangeReasonValidation, that.enableChangeReasonValidation);
+               && Objects.equals(this.enableChangeReasonValidation, that.enableChangeReasonValidation)
+               && Objects.equals(this.allowedFunctionHosts, that.allowedFunctionHosts);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(orgId, workspaceAdminEmail, workspaceName, workspaceStatus, metrics, allowExperimentSelfApproval, autoPopulateControl, enableContextValidation, enableChangeReasonValidation);
+        return Objects.hash(orgId, workspaceAdminEmail, workspaceName, workspaceStatus, metrics, allowExperimentSelfApproval, autoPopulateControl, enableContextValidation, enableChangeReasonValidation, allowedFunctionHosts);
     }
 
     @Override
@@ -167,6 +190,9 @@ public final class CreateWorkspaceInput implements SerializableStruct {
         if (enableChangeReasonValidation != null) {
             serializer.writeBoolean($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION, enableChangeReasonValidation);
         }
+        if (allowedFunctionHosts != null) {
+            serializer.writeList($SCHEMA_ALLOWED_FUNCTION_HOSTS, allowedFunctionHosts, allowedFunctionHosts.size(), SharedSerde.StringListSerializer.INSTANCE);
+        }
     }
 
     @Override
@@ -182,6 +208,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
             case 6 -> (T) SchemaUtils.validateSameMember($SCHEMA_AUTO_POPULATE_CONTROL, member, autoPopulateControl);
             case 7 -> (T) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CONTEXT_VALIDATION, member, enableContextValidation);
             case 8 -> (T) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION, member, enableChangeReasonValidation);
+            case 9 -> (T) SchemaUtils.validateSameMember($SCHEMA_ALLOWED_FUNCTION_HOSTS, member, allowedFunctionHosts);
             default -> throw new IllegalArgumentException("Attempted to get non-existent member: " + member.id());
         };
     }
@@ -204,6 +231,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
         builder.autoPopulateControl(this.autoPopulateControl);
         builder.enableContextValidation(this.enableContextValidation);
         builder.enableChangeReasonValidation(this.enableChangeReasonValidation);
+        builder.allowedFunctionHosts(this.allowedFunctionHosts);
         return builder;
     }
 
@@ -228,6 +256,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
         private Boolean autoPopulateControl;
         private Boolean enableContextValidation;
         private Boolean enableChangeReasonValidation;
+        private List<String> allowedFunctionHosts;
 
         private Builder() {}
 
@@ -317,6 +346,18 @@ public final class CreateWorkspaceInput implements SerializableStruct {
             return this;
         }
 
+        /**
+         * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname
+         * (api.example.com) or a wildcard for its subdomains (&#42;.example.com). An empty list blocks all
+         * network access from functions.
+         *
+         * @return this builder.
+         */
+        public Builder allowedFunctionHosts(List<String> allowedFunctionHosts) {
+            this.allowedFunctionHosts = allowedFunctionHosts;
+            return this;
+        }
+
         @Override
         public CreateWorkspaceInput build() {
             tracker.validate();
@@ -336,6 +377,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
                 case 6 -> autoPopulateControl((boolean) SchemaUtils.validateSameMember($SCHEMA_AUTO_POPULATE_CONTROL, member, value));
                 case 7 -> enableContextValidation((boolean) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CONTEXT_VALIDATION, member, value));
                 case 8 -> enableChangeReasonValidation((boolean) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION, member, value));
+                case 9 -> allowedFunctionHosts((List<String>) SchemaUtils.validateSameMember($SCHEMA_ALLOWED_FUNCTION_HOSTS, member, value));
                 default -> ShapeBuilder.super.setMemberValue(member, value);
             }
         }
@@ -384,6 +426,7 @@ public final class CreateWorkspaceInput implements SerializableStruct {
                     case 6 -> builder.autoPopulateControl(de.readBoolean(member));
                     case 7 -> builder.enableContextValidation(de.readBoolean(member));
                     case 8 -> builder.enableChangeReasonValidation(de.readBoolean(member));
+                    case 9 -> builder.allowedFunctionHosts(SharedSerde.deserializeStringList(member, de));
                     default -> throw new IllegalArgumentException("Unexpected member: " + member.memberName());
                 }
             }

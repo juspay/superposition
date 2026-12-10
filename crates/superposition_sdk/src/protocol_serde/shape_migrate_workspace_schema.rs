@@ -92,6 +92,11 @@ pub(crate) fn de_migrate_workspace_schema(_value: &[u8], mut builder: crate::ope
                             ::aws_smithy_json::deserialize::token::expect_bool_or_null(tokens.next())?
                         );
                     }
+                    "allowed_function_hosts" => {
+                        builder = builder.set_allowed_function_hosts(
+                            crate::protocol_serde::shape_string_list::de_string_list(tokens, _value, depth + 1)?
+                        );
+                    }
                     "auto_populate_control" => {
                         builder = builder.set_auto_populate_control(
                             ::aws_smithy_json::deserialize::token::expect_bool_or_null(tokens.next())?

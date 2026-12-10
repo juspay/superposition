@@ -74,6 +74,9 @@ export interface ListWorkspaceCommandOutput extends ListWorkspaceOutput, __Metad
  * //       auto_populate_control: true || false, // required
  * //       enable_context_validation: true || false, // required
  * //       enable_change_reason_validation: true || false, // required
+ * //       allowed_function_hosts: [ // StringList // required
+ * //         "STRING_VALUE",
+ * //       ],
  * //       workspace_lock: { // WorkspaceLock
  * //         lock_id: "STRING_VALUE", // required
  * //         operation: "STRING_VALUE", // required

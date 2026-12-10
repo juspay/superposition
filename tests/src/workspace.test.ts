@@ -73,6 +73,8 @@ describe("Workspace API", () => {
         expect(response.auto_populate_control).toBe(false);
         expect(response.enable_context_validation).toBe(true);
         expect(response.enable_change_reason_validation).toBe(true);
+        // Functions have no network access until hosts are allowlisted.
+        expect(response.allowed_function_hosts).toEqual([]);
 
         // Store the workspace ID for subsequent tests
         createdWorkspaceId = response.workspace_name ?? testWorkspaceName;
@@ -193,6 +195,42 @@ describe("Workspace API", () => {
         expect(workspace?.workspace_admin_email).toBe(
             "updated-admin@example.com",
         );
+    });
+
+    test("UpdateWorkspace allowed_function_hosts", async () => {
+        const response = await superpositionClient.send(
+            new UpdateWorkspaceCommand({
+                org_id: ENV.org_id,
+                workspace_name: testWorkspaceName,
+                allowed_function_hosts: [
+                    "API.Example.com.",
+                    "*.partner.io",
+                    "api.example.com",
+                ],
+            }),
+        );
+        // Lowercased, trailing dot dropped, duplicates removed.
+        expect(response.allowed_function_hosts).toEqual([
+            "api.example.com",
+            "*.partner.io",
+        ]);
+
+        for (const host of [
+            "169.254.169.254",
+            "localhost",
+            "https://example.com",
+            "*.com",
+        ]) {
+            await expect(
+                superpositionClient.send(
+                    new UpdateWorkspaceCommand({
+                        org_id: ENV.org_id,
+                        workspace_name: testWorkspaceName,
+                        allowed_function_hosts: [host],
+                    }),
+                ),
+            ).rejects.toThrow();
+        }
     });
 
     test("List Workspaces with Filters", async () => {

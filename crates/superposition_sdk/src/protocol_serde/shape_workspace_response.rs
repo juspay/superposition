@@ -135,6 +135,11 @@ pub(crate) fn de_workspace_response<'a, I>(tokens: &mut ::std::iter::Peekable<I>
                                     ::aws_smithy_json::deserialize::token::expect_bool_or_null(tokens.next())?
                                 );
                             }
+                            "allowed_function_hosts" => {
+                                builder = builder.set_allowed_function_hosts(
+                                    crate::protocol_serde::shape_string_list::de_string_list(tokens, _value, depth + 1)?
+                                );
+                            }
                             "workspace_lock" => {
                                 builder = builder.set_workspace_lock(
                                     crate::protocol_serde::shape_workspace_lock::de_workspace_lock(tokens, _value, depth + 1)?

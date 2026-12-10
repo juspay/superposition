@@ -7661,6 +7661,11 @@ class CreateWorkspaceInput:
          Workspace metric source and catalog. Each metric definition contains a unique
          name and whether higher or lower values are better.
 
+    :param allowed_function_hosts:
+         Hosts that functions in this workspace may call with fetch. Each entry is an
+         exact hostname (api.example.com) or a wildcard for its subdomains
+         (*.example.com). An empty list blocks all network access from functions.
+
     """
 
     org_id: str | None = None
@@ -7672,6 +7677,7 @@ class CreateWorkspaceInput:
     auto_populate_control: bool | None = None
     enable_context_validation: bool | None = None
     enable_change_reason_validation: bool | None = None
+    allowed_function_hosts: list[str] | None = None
 
     def serialize(self, serializer: ShapeSerializer):
         serializer.write_struct(_SCHEMA_CREATE_WORKSPACE_INPUT, self)
@@ -7700,6 +7706,9 @@ class CreateWorkspaceInput:
 
         if self.enable_change_reason_validation is not None:
             serializer.write_boolean(_SCHEMA_CREATE_WORKSPACE_INPUT.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+
+        if self.allowed_function_hosts is not None:
+            _serialize_string_list(serializer, _SCHEMA_CREATE_WORKSPACE_INPUT.members["allowed_function_hosts"], self.allowed_function_hosts)
 
     @classmethod
     def deserialize(cls, deserializer: ShapeDeserializer) -> Self:
@@ -7738,6 +7747,9 @@ class CreateWorkspaceInput:
                 case 8:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_CREATE_WORKSPACE_INPUT.members["enable_change_reason_validation"])
 
+                case 9:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_CREATE_WORKSPACE_INPUT.members["allowed_function_hosts"])
+
                 case _:
                     logger.debug("Unexpected member schema: %s", schema)
 
@@ -7769,6 +7781,12 @@ class CreateWorkspaceOutput:
     :param metrics:
         **[Required]** - Workspace metric source and catalog. Each metric definition
         contains a unique name and whether higher or lower values are better.
+
+    :param allowed_function_hosts:
+        **[Required]** - Hosts that functions in this workspace may call with fetch.
+        Each entry is an exact hostname (api.example.com) or a wildcard for its
+        subdomains (*.example.com). An empty list blocks all network access from
+        functions.
 
     :param workspace_lock:
          Metadata for an active workspace write lock. Present only while another write
@@ -7806,6 +7824,8 @@ class CreateWorkspaceOutput:
 
     enable_change_reason_validation: bool
 
+    allowed_function_hosts: list[str]
+
     config_version: str | None = None
     mandatory_dimensions: list[str] | None = None
     workspace_lock: WorkspaceLock | None = None
@@ -7835,6 +7855,7 @@ class CreateWorkspaceOutput:
         serializer.write_boolean(_SCHEMA_CREATE_WORKSPACE_OUTPUT.members["auto_populate_control"], self.auto_populate_control)
         serializer.write_boolean(_SCHEMA_CREATE_WORKSPACE_OUTPUT.members["enable_context_validation"], self.enable_context_validation)
         serializer.write_boolean(_SCHEMA_CREATE_WORKSPACE_OUTPUT.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+        _serialize_string_list(serializer, _SCHEMA_CREATE_WORKSPACE_OUTPUT.members["allowed_function_hosts"], self.allowed_function_hosts)
         if self.workspace_lock is not None:
             serializer.write_struct(_SCHEMA_CREATE_WORKSPACE_OUTPUT.members["workspace_lock"], self.workspace_lock)
 
@@ -7900,6 +7921,9 @@ class CreateWorkspaceOutput:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_CREATE_WORKSPACE_OUTPUT.members["enable_change_reason_validation"])
 
                 case 17:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_CREATE_WORKSPACE_OUTPUT.members["allowed_function_hosts"])
+
+                case 18:
                     kwargs["workspace_lock"] = WorkspaceLock.deserialize(de)
 
                 case _:
@@ -15519,6 +15543,12 @@ class GetWorkspaceOutput:
         **[Required]** - Workspace metric source and catalog. Each metric definition
         contains a unique name and whether higher or lower values are better.
 
+    :param allowed_function_hosts:
+        **[Required]** - Hosts that functions in this workspace may call with fetch.
+        Each entry is an exact hostname (api.example.com) or a wildcard for its
+        subdomains (*.example.com). An empty list blocks all network access from
+        functions.
+
     :param workspace_lock:
          Metadata for an active workspace write lock. Present only while another write
          operation is holding the workspace lease.
@@ -15555,6 +15585,8 @@ class GetWorkspaceOutput:
 
     enable_change_reason_validation: bool
 
+    allowed_function_hosts: list[str]
+
     config_version: str | None = None
     mandatory_dimensions: list[str] | None = None
     workspace_lock: WorkspaceLock | None = None
@@ -15584,6 +15616,7 @@ class GetWorkspaceOutput:
         serializer.write_boolean(_SCHEMA_GET_WORKSPACE_OUTPUT.members["auto_populate_control"], self.auto_populate_control)
         serializer.write_boolean(_SCHEMA_GET_WORKSPACE_OUTPUT.members["enable_context_validation"], self.enable_context_validation)
         serializer.write_boolean(_SCHEMA_GET_WORKSPACE_OUTPUT.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+        _serialize_string_list(serializer, _SCHEMA_GET_WORKSPACE_OUTPUT.members["allowed_function_hosts"], self.allowed_function_hosts)
         if self.workspace_lock is not None:
             serializer.write_struct(_SCHEMA_GET_WORKSPACE_OUTPUT.members["workspace_lock"], self.workspace_lock)
 
@@ -15649,6 +15682,9 @@ class GetWorkspaceOutput:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_GET_WORKSPACE_OUTPUT.members["enable_change_reason_validation"])
 
                 case 17:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_GET_WORKSPACE_OUTPUT.members["allowed_function_hosts"])
+
+                case 18:
                     kwargs["workspace_lock"] = WorkspaceLock.deserialize(de)
 
                 case _:
@@ -16709,6 +16745,12 @@ class WorkspaceResponse:
         **[Required]** - Workspace metric source and catalog. Each metric definition
         contains a unique name and whether higher or lower values are better.
 
+    :param allowed_function_hosts:
+        **[Required]** - Hosts that functions in this workspace may call with fetch.
+        Each entry is an exact hostname (api.example.com) or a wildcard for its
+        subdomains (*.example.com). An empty list blocks all network access from
+        functions.
+
     :param workspace_lock:
          Metadata for an active workspace write lock. Present only while another write
          operation is holding the workspace lease.
@@ -16745,6 +16787,8 @@ class WorkspaceResponse:
 
     enable_change_reason_validation: bool
 
+    allowed_function_hosts: list[str]
+
     config_version: str | None = None
     mandatory_dimensions: list[str] | None = None
     workspace_lock: WorkspaceLock | None = None
@@ -16774,6 +16818,7 @@ class WorkspaceResponse:
         serializer.write_boolean(_SCHEMA_WORKSPACE_RESPONSE.members["auto_populate_control"], self.auto_populate_control)
         serializer.write_boolean(_SCHEMA_WORKSPACE_RESPONSE.members["enable_context_validation"], self.enable_context_validation)
         serializer.write_boolean(_SCHEMA_WORKSPACE_RESPONSE.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+        _serialize_string_list(serializer, _SCHEMA_WORKSPACE_RESPONSE.members["allowed_function_hosts"], self.allowed_function_hosts)
         if self.workspace_lock is not None:
             serializer.write_struct(_SCHEMA_WORKSPACE_RESPONSE.members["workspace_lock"], self.workspace_lock)
 
@@ -16839,6 +16884,9 @@ class WorkspaceResponse:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_WORKSPACE_RESPONSE.members["enable_change_reason_validation"])
 
                 case 17:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_WORKSPACE_RESPONSE.members["allowed_function_hosts"])
+
+                case 18:
                     kwargs["workspace_lock"] = WorkspaceLock.deserialize(de)
 
                 case _:
@@ -17040,6 +17088,12 @@ class MigrateWorkspaceSchemaOutput:
         **[Required]** - Workspace metric source and catalog. Each metric definition
         contains a unique name and whether higher or lower values are better.
 
+    :param allowed_function_hosts:
+        **[Required]** - Hosts that functions in this workspace may call with fetch.
+        Each entry is an exact hostname (api.example.com) or a wildcard for its
+        subdomains (*.example.com). An empty list blocks all network access from
+        functions.
+
     :param workspace_lock:
          Metadata for an active workspace write lock. Present only while another write
          operation is holding the workspace lease.
@@ -17076,6 +17130,8 @@ class MigrateWorkspaceSchemaOutput:
 
     enable_change_reason_validation: bool
 
+    allowed_function_hosts: list[str]
+
     config_version: str | None = None
     mandatory_dimensions: list[str] | None = None
     workspace_lock: WorkspaceLock | None = None
@@ -17105,6 +17161,7 @@ class MigrateWorkspaceSchemaOutput:
         serializer.write_boolean(_SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["auto_populate_control"], self.auto_populate_control)
         serializer.write_boolean(_SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["enable_context_validation"], self.enable_context_validation)
         serializer.write_boolean(_SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+        _serialize_string_list(serializer, _SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["allowed_function_hosts"], self.allowed_function_hosts)
         if self.workspace_lock is not None:
             serializer.write_struct(_SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["workspace_lock"], self.workspace_lock)
 
@@ -17170,6 +17227,9 @@ class MigrateWorkspaceSchemaOutput:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["enable_change_reason_validation"])
 
                 case 17:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_MIGRATE_WORKSPACE_SCHEMA_OUTPUT.members["allowed_function_hosts"])
+
+                case 18:
                     kwargs["workspace_lock"] = WorkspaceLock.deserialize(de)
 
                 case _:
@@ -18175,6 +18235,11 @@ class UpdateWorkspaceInput:
          Workspace metric source and catalog. Each metric definition contains a unique
          name and whether higher or lower values are better.
 
+    :param allowed_function_hosts:
+         Hosts that functions in this workspace may call with fetch. Each entry is an
+         exact hostname (api.example.com) or a wildcard for its subdomains
+         (*.example.com). An empty list blocks all network access from functions.
+
     """
 
     org_id: str | None = None
@@ -18188,6 +18253,7 @@ class UpdateWorkspaceInput:
     auto_populate_control: bool | None = None
     enable_context_validation: bool | None = None
     enable_change_reason_validation: bool | None = None
+    allowed_function_hosts: list[str] | None = None
 
     def serialize(self, serializer: ShapeSerializer):
         serializer.write_struct(_SCHEMA_UPDATE_WORKSPACE_INPUT, self)
@@ -18219,6 +18285,9 @@ class UpdateWorkspaceInput:
 
         if self.enable_change_reason_validation is not None:
             serializer.write_boolean(_SCHEMA_UPDATE_WORKSPACE_INPUT.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+
+        if self.allowed_function_hosts is not None:
+            _serialize_string_list(serializer, _SCHEMA_UPDATE_WORKSPACE_INPUT.members["allowed_function_hosts"], self.allowed_function_hosts)
 
     @classmethod
     def deserialize(cls, deserializer: ShapeDeserializer) -> Self:
@@ -18263,6 +18332,9 @@ class UpdateWorkspaceInput:
                 case 10:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_UPDATE_WORKSPACE_INPUT.members["enable_change_reason_validation"])
 
+                case 11:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_UPDATE_WORKSPACE_INPUT.members["allowed_function_hosts"])
+
                 case _:
                     logger.debug("Unexpected member schema: %s", schema)
 
@@ -18276,6 +18348,12 @@ class UpdateWorkspaceOutput:
     :param metrics:
         **[Required]** - Workspace metric source and catalog. Each metric definition
         contains a unique name and whether higher or lower values are better.
+
+    :param allowed_function_hosts:
+        **[Required]** - Hosts that functions in this workspace may call with fetch.
+        Each entry is an exact hostname (api.example.com) or a wildcard for its
+        subdomains (*.example.com). An empty list blocks all network access from
+        functions.
 
     :param workspace_lock:
          Metadata for an active workspace write lock. Present only while another write
@@ -18313,6 +18391,8 @@ class UpdateWorkspaceOutput:
 
     enable_change_reason_validation: bool
 
+    allowed_function_hosts: list[str]
+
     config_version: str | None = None
     mandatory_dimensions: list[str] | None = None
     workspace_lock: WorkspaceLock | None = None
@@ -18342,6 +18422,7 @@ class UpdateWorkspaceOutput:
         serializer.write_boolean(_SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["auto_populate_control"], self.auto_populate_control)
         serializer.write_boolean(_SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["enable_context_validation"], self.enable_context_validation)
         serializer.write_boolean(_SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["enable_change_reason_validation"], self.enable_change_reason_validation)
+        _serialize_string_list(serializer, _SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["allowed_function_hosts"], self.allowed_function_hosts)
         if self.workspace_lock is not None:
             serializer.write_struct(_SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["workspace_lock"], self.workspace_lock)
 
@@ -18407,6 +18488,9 @@ class UpdateWorkspaceOutput:
                     kwargs["enable_change_reason_validation"] = de.read_boolean(_SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["enable_change_reason_validation"])
 
                 case 17:
+                    kwargs["allowed_function_hosts"] = _deserialize_string_list(de, _SCHEMA_UPDATE_WORKSPACE_OUTPUT.members["allowed_function_hosts"])
+
+                case 18:
                     kwargs["workspace_lock"] = WorkspaceLock.deserialize(de)
 
                 case _:

@@ -7398,6 +7398,11 @@ CREATE_WORKSPACE_INPUT = Schema.collection(
             "index": 8,
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 9,
+        },
+
     }
 )
 
@@ -7567,9 +7572,18 @@ CREATE_WORKSPACE_OUTPUT = Schema.collection(
             ],
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 17,
+            "traits": [
+                Trait.new(id=ShapeID("smithy.api#required")),
+
+            ],
+        },
+
         "workspace_lock": {
             "target": WORKSPACE_LOCK,
-            "index": 17,
+            "index": 18,
         },
 
     }
@@ -15629,9 +15643,18 @@ GET_WORKSPACE_OUTPUT = Schema.collection(
             ],
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 17,
+            "traits": [
+                Trait.new(id=ShapeID("smithy.api#required")),
+
+            ],
+        },
+
         "workspace_lock": {
             "target": WORKSPACE_LOCK,
-            "index": 17,
+            "index": 18,
         },
 
     }
@@ -16877,9 +16900,18 @@ WORKSPACE_RESPONSE = Schema.collection(
             ],
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 17,
+            "traits": [
+                Trait.new(id=ShapeID("smithy.api#required")),
+
+            ],
+        },
+
         "workspace_lock": {
             "target": WORKSPACE_LOCK,
-            "index": 17,
+            "index": 18,
         },
 
     }
@@ -17196,9 +17228,18 @@ MIGRATE_WORKSPACE_SCHEMA_OUTPUT = Schema.collection(
             ],
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 17,
+            "traits": [
+                Trait.new(id=ShapeID("smithy.api#required")),
+
+            ],
+        },
+
         "workspace_lock": {
             "target": WORKSPACE_LOCK,
-            "index": 17,
+            "index": 18,
         },
 
     }
@@ -18258,6 +18299,11 @@ UPDATE_WORKSPACE_INPUT = Schema.collection(
             "index": 10,
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 11,
+        },
+
     }
 )
 
@@ -18415,9 +18461,18 @@ UPDATE_WORKSPACE_OUTPUT = Schema.collection(
             ],
         },
 
+        "allowed_function_hosts": {
+            "target": STRING_LIST,
+            "index": 17,
+            "traits": [
+                Trait.new(id=ShapeID("smithy.api#required")),
+
+            ],
+        },
+
         "workspace_lock": {
             "target": WORKSPACE_LOCK,
-            "index": 17,
+            "index": 18,
         },
 
     }

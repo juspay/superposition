@@ -16,6 +16,7 @@ module Io.Superposition.Model.CreateWorkspaceOutput (
     setAutoPopulateControl,
     setEnableContextValidation,
     setEnableChangeReasonValidation,
+    setAllowedFunctionHosts,
     setWorkspaceLock,
     build,
     CreateWorkspaceOutputBuilder,
@@ -37,6 +38,7 @@ module Io.Superposition.Model.CreateWorkspaceOutput (
     auto_populate_control,
     enable_context_validation,
     enable_change_reason_validation,
+    allowed_function_hosts,
     workspace_lock
 ) where
 import qualified Control.Applicative
@@ -73,6 +75,7 @@ data CreateWorkspaceOutput = CreateWorkspaceOutput {
     auto_populate_control :: Bool,
     enable_context_validation :: Bool,
     enable_change_reason_validation :: Bool,
+    allowed_function_hosts :: [] Data.Text.Text,
     workspace_lock :: Data.Maybe.Maybe Io.Superposition.Model.WorkspaceLock.WorkspaceLock
 } deriving (
   GHC.Show.Show,
@@ -99,6 +102,7 @@ instance Data.Aeson.ToJSON CreateWorkspaceOutput where
         "auto_populate_control" Data.Aeson..= auto_populate_control a,
         "enable_context_validation" Data.Aeson..= enable_context_validation a,
         "enable_change_reason_validation" Data.Aeson..= enable_change_reason_validation a,
+        "allowed_function_hosts" Data.Aeson..= allowed_function_hosts a,
         "workspace_lock" Data.Aeson..= workspace_lock a
         ]
     
@@ -124,6 +128,7 @@ instance Data.Aeson.FromJSON CreateWorkspaceOutput where
         Control.Applicative.<*> (v Data.Aeson..: "auto_populate_control")
         Control.Applicative.<*> (v Data.Aeson..: "enable_context_validation")
         Control.Applicative.<*> (v Data.Aeson..: "enable_change_reason_validation")
+        Control.Applicative.<*> (v Data.Aeson..: "allowed_function_hosts")
         Control.Applicative.<*> (v Data.Aeson..:? "workspace_lock")
     
 
@@ -147,6 +152,7 @@ data CreateWorkspaceOutputBuilderState = CreateWorkspaceOutputBuilderState {
     auto_populate_controlBuilderState :: Data.Maybe.Maybe Bool,
     enable_context_validationBuilderState :: Data.Maybe.Maybe Bool,
     enable_change_reason_validationBuilderState :: Data.Maybe.Maybe Bool,
+    allowed_function_hostsBuilderState :: Data.Maybe.Maybe ([] Data.Text.Text),
     workspace_lockBuilderState :: Data.Maybe.Maybe Io.Superposition.Model.WorkspaceLock.WorkspaceLock
 } deriving (
   GHC.Generics.Generic
@@ -171,6 +177,7 @@ defaultBuilderState = CreateWorkspaceOutputBuilderState {
     auto_populate_controlBuilderState = Data.Maybe.Nothing,
     enable_context_validationBuilderState = Data.Maybe.Nothing,
     enable_change_reason_validationBuilderState = Data.Maybe.Nothing,
+    allowed_function_hostsBuilderState = Data.Maybe.Nothing,
     workspace_lockBuilderState = Data.Maybe.Nothing
 }
 
@@ -244,6 +251,10 @@ setEnableChangeReasonValidation :: Bool -> CreateWorkspaceOutputBuilder ()
 setEnableChangeReasonValidation value =
    Control.Monad.State.Strict.modify (\s -> (s { enable_change_reason_validationBuilderState = Data.Maybe.Just value }))
 
+setAllowedFunctionHosts :: [] Data.Text.Text -> CreateWorkspaceOutputBuilder ()
+setAllowedFunctionHosts value =
+   Control.Monad.State.Strict.modify (\s -> (s { allowed_function_hostsBuilderState = Data.Maybe.Just value }))
+
 setWorkspaceLock :: Data.Maybe.Maybe Io.Superposition.Model.WorkspaceLock.WorkspaceLock -> CreateWorkspaceOutputBuilder ()
 setWorkspaceLock value =
    Control.Monad.State.Strict.modify (\s -> (s { workspace_lockBuilderState = value }))
@@ -268,6 +279,7 @@ build builder = do
     auto_populate_control' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.CreateWorkspaceOutput.CreateWorkspaceOutput.auto_populate_control is a required property.") Data.Either.Right (auto_populate_controlBuilderState st)
     enable_context_validation' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.CreateWorkspaceOutput.CreateWorkspaceOutput.enable_context_validation is a required property.") Data.Either.Right (enable_context_validationBuilderState st)
     enable_change_reason_validation' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.CreateWorkspaceOutput.CreateWorkspaceOutput.enable_change_reason_validation is a required property.") Data.Either.Right (enable_change_reason_validationBuilderState st)
+    allowed_function_hosts' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.CreateWorkspaceOutput.CreateWorkspaceOutput.allowed_function_hosts is a required property.") Data.Either.Right (allowed_function_hostsBuilderState st)
     workspace_lock' <- Data.Either.Right (workspace_lockBuilderState st)
     Data.Either.Right (CreateWorkspaceOutput { 
         workspace_name = workspace_name',
@@ -287,6 +299,7 @@ build builder = do
         auto_populate_control = auto_populate_control',
         enable_context_validation = enable_context_validation',
         enable_change_reason_validation = enable_change_reason_validation',
+        allowed_function_hosts = allowed_function_hosts',
         workspace_lock = workspace_lock'
     })
 
@@ -309,15 +322,16 @@ instance Io.Superposition.Utility.FromResponseParser CreateWorkspaceOutput where
         var11 <- Io.Superposition.Utility.deSerField "last_modified_at"
         var12 <- Io.Superposition.Utility.deSerField "organisation_id"
         var13 <- Io.Superposition.Utility.deSerField "allow_experiment_self_approval"
-        var14 <- Io.Superposition.Utility.deSerField "workspace_schema_name"
-        var15 <- Io.Superposition.Utility.deSerField "metrics"
-        var16 <- Io.Superposition.Utility.deSerField "workspace_name"
-        var17 <- Io.Superposition.Utility.deSerField "workspace_lock"
+        var14 <- Io.Superposition.Utility.deSerField "allowed_function_hosts"
+        var15 <- Io.Superposition.Utility.deSerField "workspace_schema_name"
+        var16 <- Io.Superposition.Utility.deSerField "metrics"
+        var17 <- Io.Superposition.Utility.deSerField "workspace_name"
+        var18 <- Io.Superposition.Utility.deSerField "workspace_lock"
         pure $ CreateWorkspaceOutput {
-            workspace_name = var16,
+            workspace_name = var17,
             organisation_id = var12,
             organisation_name = var4,
-            workspace_schema_name = var14,
+            workspace_schema_name = var15,
             workspace_status = var10,
             workspace_admin_email = var0,
             config_version = var7,
@@ -326,11 +340,12 @@ instance Io.Superposition.Utility.FromResponseParser CreateWorkspaceOutput where
             last_modified_at = var11,
             created_at = var3,
             mandatory_dimensions = var8,
-            metrics = var15,
+            metrics = var16,
             allow_experiment_self_approval = var13,
             auto_populate_control = var1,
             enable_context_validation = var2,
             enable_change_reason_validation = var9,
-            workspace_lock = var17
+            allowed_function_hosts = var14,
+            workspace_lock = var18
         }
 

@@ -230,6 +230,7 @@ if builder.allow_experiment_self_approval.is_none() { builder.allow_experiment_s
 if builder.auto_populate_control.is_none() { builder.auto_populate_control = Some(Default::default()) }
 if builder.enable_context_validation.is_none() { builder.enable_context_validation = Some(Default::default()) }
 if builder.enable_change_reason_validation.is_none() { builder.enable_change_reason_validation = Some(Default::default()) }
+if builder.allowed_function_hosts.is_none() { builder.allowed_function_hosts = Some(Default::default()) }
                 builder
             }
 
@@ -581,6 +582,7 @@ if builder.allow_experiment_self_approval.is_none() { builder.allow_experiment_s
 if builder.auto_populate_control.is_none() { builder.auto_populate_control = Some(Default::default()) }
 if builder.enable_context_validation.is_none() { builder.enable_context_validation = Some(Default::default()) }
 if builder.enable_change_reason_validation.is_none() { builder.enable_change_reason_validation = Some(Default::default()) }
+if builder.allowed_function_hosts.is_none() { builder.allowed_function_hosts = Some(Default::default()) }
                 builder
             }
 
@@ -700,6 +702,7 @@ if builder.allow_experiment_self_approval.is_none() { builder.allow_experiment_s
 if builder.auto_populate_control.is_none() { builder.auto_populate_control = Some(Default::default()) }
 if builder.enable_context_validation.is_none() { builder.enable_context_validation = Some(Default::default()) }
 if builder.enable_change_reason_validation.is_none() { builder.enable_change_reason_validation = Some(Default::default()) }
+if builder.allowed_function_hosts.is_none() { builder.allowed_function_hosts = Some(Default::default()) }
                 builder
             }
 
@@ -996,6 +999,7 @@ if builder.allow_experiment_self_approval.is_none() { builder.allow_experiment_s
 if builder.auto_populate_control.is_none() { builder.auto_populate_control = Some(Default::default()) }
 if builder.enable_context_validation.is_none() { builder.enable_context_validation = Some(Default::default()) }
 if builder.enable_change_reason_validation.is_none() { builder.enable_change_reason_validation = Some(Default::default()) }
+if builder.allowed_function_hosts.is_none() { builder.allowed_function_hosts = Some(Default::default()) }
                 builder
             }
 
@@ -1252,6 +1256,7 @@ if builder.allow_experiment_self_approval.is_none() { builder.allow_experiment_s
 if builder.auto_populate_control.is_none() { builder.auto_populate_control = Some(Default::default()) }
 if builder.enable_context_validation.is_none() { builder.enable_context_validation = Some(Default::default()) }
 if builder.enable_change_reason_validation.is_none() { builder.enable_change_reason_validation = Some(Default::default()) }
+if builder.allowed_function_hosts.is_none() { builder.allowed_function_hosts = Some(Default::default()) }
                 builder
             }
 
