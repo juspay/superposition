@@ -53,6 +53,7 @@ async fn resolve_with_exp_handler(
         format!("{}{LAST_MODIFIED_KEY_SUFFIX}", *schema_name),
         &schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| get_max_created_at(conn, &schema_name),
     )
@@ -72,6 +73,7 @@ async fn resolve_with_exp_handler(
         format!("{}::{}{CONFIG_KEY_SUFFIX}", *schema_name, config_version),
         &schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| {
             generate_config_from_version(

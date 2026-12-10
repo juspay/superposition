@@ -65,6 +65,7 @@ async fn get_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| {
             event_log::event_log
@@ -104,6 +105,7 @@ async fn get_handler(
             ),
             &workspace_context.schema_name,
             &state.redis,
+            state.redis_primary_read_percentage,
             &state.db_pool,
             |conn| {
                 let experiment_responses = experiments::experiments
@@ -128,6 +130,7 @@ async fn get_handler(
             ),
             &workspace_context.schema_name,
             &state.redis,
+            state.redis_primary_read_percentage,
             &state.db_pool,
             |conn| {
                 experiment_groups::experiment_groups
