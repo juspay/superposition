@@ -34,7 +34,7 @@ use superposition_types::{
         I64Update,
         workspace::{
             CreateWorkspaceRequest, KeyRotationResponse, UpdateWorkspaceRequest,
-            WorkspaceListFilters, WorkspaceResponse,
+            WorkspaceListFilters, WorkspaceResponse, validate_allowed_function_hosts,
         },
     },
     custom_query::PaginationParams,
@@ -136,6 +136,9 @@ async fn create_handler(
     )?;
     let workspace_schema_name =
         SchemaName(format!("{}_{}", &org_info.id, &workspace_name));
+    let allowed_function_hosts =
+        validate_allowed_function_hosts(request.allowed_function_hosts)
+            .map_err(|e| bad_argument!(e))?;
 
     let encryption_key = match state.master_encryption_key {
         Some(ref master_encryption_key) => {
@@ -179,6 +182,7 @@ async fn create_handler(
         workspace_locked_by: None,
         workspace_lock_acquired_at: None,
         workspace_lock_expires_at: None,
+        allowed_function_hosts,
     };
 
     let created_workspace =
@@ -220,7 +224,11 @@ async fn update_handler(
     org_id: OrganisationId,
     user: User,
 ) -> superposition::Result<Json<WorkspaceResponse>> {
-    let request = request.into_inner();
+    let mut request = request.into_inner();
+    if let Some(hosts) = request.allowed_function_hosts.take() {
+        request.allowed_function_hosts =
+            Some(validate_allowed_function_hosts(hosts).map_err(|e| bad_argument!(e))?);
+    }
     let workspace_name = validate_and_sanitize_identifier(
         &workspace_name.into_inner(),
         MAX_COMPONENT_LEN,

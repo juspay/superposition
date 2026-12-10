@@ -1783,4 +1783,8 @@ ALTER TABLE localorg_test.experiments ADD COLUMN IF NOT EXISTS idempotency_key T
 CREATE UNIQUE INDEX IF NOT EXISTS experiments_idempotency_key_idx ON localorg_dev.experiments(idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS experiments_idempotency_key_idx ON localorg_test.experiments(idempotency_key) WHERE idempotency_key IS NOT NULL;
 
+
+ALTER TABLE superposition.workspaces
+ADD COLUMN IF NOT EXISTS allowed_function_hosts TEXT[] NOT NULL DEFAULT '{}';
+
 COMMIT;

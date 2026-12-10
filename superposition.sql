@@ -155,3 +155,6 @@ ADD COLUMN IF NOT EXISTS workspace_locked_by TEXT,
 ADD COLUMN IF NOT EXISTS workspace_lock_acquired_at TIMESTAMPTZ,
 ADD COLUMN IF NOT EXISTS workspace_lock_expires_at TIMESTAMPTZ;
 
+
+ALTER TABLE superposition.workspaces
+ADD COLUMN IF NOT EXISTS allowed_function_hosts TEXT[] NOT NULL DEFAULT '{}';

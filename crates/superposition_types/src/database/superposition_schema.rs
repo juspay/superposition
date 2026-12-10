@@ -67,6 +67,7 @@ pub mod superposition {
             workspace_locked_by -> Nullable<Text>,
             workspace_lock_acquired_at -> Nullable<Timestamptz>,
             workspace_lock_expires_at -> Nullable<Timestamptz>,
+            allowed_function_hosts -> Array<Text>,
         }
     }
 

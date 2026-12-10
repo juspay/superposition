@@ -30,6 +30,7 @@ pub struct WorkspaceResponse {
     pub auto_populate_control: bool,
     pub enable_context_validation: bool,
     pub enable_change_reason_validation: bool,
+    pub allowed_function_hosts: Vec<String>,
     pub workspace_lock: Option<WorkspaceLock>,
 }
 
@@ -97,6 +98,7 @@ impl From<Workspace> for WorkspaceResponse {
             auto_populate_control: workspace.auto_populate_control,
             enable_context_validation: workspace.enable_context_validation,
             enable_change_reason_validation: workspace.enable_change_reason_validation,
+            allowed_function_hosts: workspace.allowed_function_hosts,
             workspace_lock,
         }
     }
@@ -116,6 +118,8 @@ pub struct CreateWorkspaceRequest {
     pub enable_context_validation: bool,
     #[serde(default)]
     pub enable_change_reason_validation: bool,
+    #[serde(default)]
+    pub allowed_function_hosts: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -132,6 +136,7 @@ pub struct UpdateWorkspaceRequest {
     pub auto_populate_control: Option<bool>,
     pub enable_context_validation: Option<bool>,
     pub enable_change_reason_validation: Option<bool>,
+    pub allowed_function_hosts: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Debug, IsEmpty, QueryParam, Default, Clone)]
@@ -140,7 +145,148 @@ pub struct WorkspaceListFilters {
     pub workspace_name: Option<String>,
 }
 
+/// Maximum number of entries in a workspace's `allowed_function_hosts`.
+pub const MAX_ALLOWED_FUNCTION_HOSTS: usize = 100;
+
+/// Validates and normalises a workspace's `allowed_function_hosts`: the hosts
+/// its functions may `fetch`. Each entry is either an exact hostname
+/// (`api.example.com`) or a wildcard for its subdomains (`*.example.com`,
+/// which does not match `example.com` itself). Entries are lowercased, a
+/// trailing dot is dropped and duplicates are removed.
+///
+/// IP addresses, schemes, ports, paths and single-label names (`localhost`,
+/// `*.com`) are rejected.
+pub fn validate_allowed_function_hosts(
+    hosts: Vec<String>,
+) -> Result<Vec<String>, String> {
+    if hosts.len() > MAX_ALLOWED_FUNCTION_HOSTS {
+        return Err(format!(
+            "allowed_function_hosts can have at most {MAX_ALLOWED_FUNCTION_HOSTS} entries"
+        ));
+    }
+    let mut normalised: Vec<String> = Vec::with_capacity(hosts.len());
+    for entry in hosts {
+        let host = normalise_allowed_function_host(&entry).ok_or_else(|| {
+            format!(
+                "Invalid allowed function host '{entry}': expected a hostname such as \
+                 'api.example.com' or a wildcard such as '*.example.com'"
+            )
+        })?;
+        if !normalised.contains(&host) {
+            normalised.push(host);
+        }
+    }
+    Ok(normalised)
+}
+
+fn normalise_allowed_function_host(entry: &str) -> Option<String> {
+    let host = entry.trim().trim_end_matches('.').to_ascii_lowercase();
+    let name = host.strip_prefix("*.").unwrap_or(&host);
+    let labels: Vec<&str> = name.split('.').collect();
+    let valid_label = |label: &&str| {
+        (1..=63).contains(&label.len())
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+    };
+    let is_ip = name.parse::<std::net::IpAddr>().is_ok()
+        || labels
+            .last()
+            .is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()));
+    (name.len() <= 253 && labels.len() >= 2 && labels.iter().all(valid_label) && !is_ip)
+        .then_some(host)
+}
+
+/// Whether `host` matches an entry of an allowlist produced by
+/// [`validate_allowed_function_hosts`]. `host` is compared case-insensitively
+/// and without a trailing dot.
+pub fn is_function_host_allowed(allowed_hosts: &[String], host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    allowed_hosts
+        .iter()
+        .any(|entry| match entry.strip_prefix("*.") {
+            Some(domain) => host
+                .strip_suffix(domain)
+                .is_some_and(|sub| sub.len() > 1 && sub.ends_with('.')),
+            None => *entry == host,
+        })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KeyRotationResponse {
     pub total_secrets_re_encrypted: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn validate(hosts: &[&str]) -> Result<Vec<String>, String> {
+        validate_allowed_function_hosts(hosts.iter().map(|h| h.to_string()).collect())
+    }
+
+    #[test]
+    fn allowed_function_hosts_are_normalised() {
+        assert_eq!(
+            validate(&[" API.Example.com. ", "*.Example.com", "api.example.com"])
+                .unwrap(),
+            vec!["api.example.com", "*.example.com"]
+        );
+        assert_eq!(validate(&[]).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn invalid_allowed_function_hosts_are_rejected() {
+        for entry in [
+            "",
+            "*",
+            "*.com",
+            "localhost",
+            "https://example.com",
+            "example.com/path",
+            "example.com:8080",
+            "a.*.example.com",
+            "*example.com",
+            "-bad.example.com",
+            "bad_label.example.com",
+            "169.254.169.254",
+            "1.2.3.4.5",
+            "[::1]",
+            "::1",
+            "exa mple.com",
+        ] {
+            assert!(validate(&[entry]).is_err(), "{entry:?} should be rejected");
+        }
+        let too_many: Vec<String> = (0..=MAX_ALLOWED_FUNCTION_HOSTS)
+            .map(|i| format!("h{i}.example.com"))
+            .collect();
+        assert!(validate_allowed_function_hosts(too_many).is_err());
+    }
+
+    #[test]
+    fn function_host_matching() {
+        let allowed = validate(&["api.example.com", "*.partner.io"]).unwrap();
+        for host in [
+            "api.example.com",
+            "API.EXAMPLE.COM.",
+            "a.partner.io",
+            "a.b.partner.io",
+        ] {
+            assert!(is_function_host_allowed(&allowed, host), "{host}");
+        }
+        for host in [
+            "example.com",
+            "evil-api.example.com",
+            "api.example.com.evil.io",
+            "partner.io",
+            "evilpartner.io",
+            ".partner.io",
+            "",
+        ] {
+            assert!(!is_function_host_allowed(&allowed, host), "{host}");
+        }
+        assert!(!is_function_host_allowed(&[], "api.example.com"));
+    }
 }

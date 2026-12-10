@@ -834,6 +834,8 @@ pub mod workspaces {
             auto_populate_control: Some(auto_populate_control),
             enable_context_validation: Some(enable_context_validation),
             enable_change_reason_validation: Some(enable_change_reason_validation),
+            // Not editable from the UI yet; leave the stored list untouched.
+            allowed_function_hosts: None,
         })
     }
 
