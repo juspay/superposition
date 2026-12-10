@@ -95,6 +95,7 @@ pub fn WorkspaceForm(
                             .get_untracked(),
                         enable_change_reason_validation:
                             enable_change_reason_validation_rs.get_untracked(),
+                        allowed_function_hosts: vec![],
                     };
                     workspaces::create(create_payload, &org_id.get_untracked().0).await
                 };

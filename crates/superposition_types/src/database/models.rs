@@ -286,6 +286,10 @@ pub struct Workspace {
     pub workspace_locked_by: Option<String>,
     pub workspace_lock_acquired_at: Option<DateTime<Utc>>,
     pub workspace_lock_expires_at: Option<DateTime<Utc>>,
+    /// Hosts this workspace's functions may `fetch`; empty denies all network
+    /// access. See `api::workspace::validate_allowed_function_hosts`.
+    #[serde(default)]
+    pub allowed_function_hosts: Vec<String>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Debug)]
