@@ -62,8 +62,17 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "superposition.fullname" . }}-cm
+            {{- $secretNames := list (printf "%s-secrets" (include "superposition.fullname" .)) }}
+            {{- $eso := .Values.externalSecretsOperator | default dict }}
+            {{- if eq $eso.enabled true }}
+            {{- range ($eso.externalSecrets | default dict).secrets }}
+            {{- $secretNames = append $secretNames (default .name .targetName) }}
+            {{- end }}
+            {{- end }}
+            {{- range $secretNames | uniq }}
             - secretRef:
-                name: {{ include "superposition.fullname" . }}-secrets
+                name: {{ . | quote }}
+            {{- end }}
           {{- with .Values.livenessProbe }}
           livenessProbe:
             {{- toYaml . | nindent 12 }}

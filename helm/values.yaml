@@ -96,6 +96,18 @@ secrets:
   superposition_token: ""
   oidc_client_secret: "" # if using OIDC as auth provider
 
+externalSecretsOperator:
+  # -- Create ExternalSecret resources and load their target Secrets into the application environment.
+  enabled: false
+  secretStore:
+    # -- Name of an existing ESO store.
+    name: ""
+    # -- Use ClusterSecretStore or a SecretStore in the release namespace.
+    kind: ClusterSecretStore
+  externalSecrets:
+    # -- ExternalSecrets in environment precedence order. Each entry needs a name and data or dataFrom.
+    secrets: []
+
 # This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
 serviceAccount:
   # Specifies whether a service account should be created

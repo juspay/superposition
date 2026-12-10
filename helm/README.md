@@ -57,6 +57,35 @@ secrets:
   db_password: "your-password"
 ```
 
+### External Secrets Operator
+
+To supply application credentials from an external store, install External Secrets Operator (ESO) with the `external-secrets.io/v1` API and configure a `SecretStore` in the release namespace or a `ClusterSecretStore`. This example reads one database password and imports a second set of environment variables.
+
+```yaml
+externalSecretsOperator:
+  enabled: true
+  secretStore:
+    name: platform-secrets
+    kind: SecretStore
+  externalSecrets:
+    secrets:
+      - name: superposition-database
+        targetName: superposition-db-env
+        data:
+          - secretKey: DB_PASSWORD
+            remoteRef:
+              key: apps/superposition/database
+              property: password
+      - name: superposition-runtime
+        dataFrom:
+          - extract:
+              key: apps/superposition/runtime
+```
+
+Each entry creates an ExternalSecret in the release namespace. Give its name and target a release-specific name when installing multiple releases in one namespace. The target name defaults to the ExternalSecret name, the refresh interval to `1h`, and the creation policy to `Owner`. Set `refreshInterval` or `creationPolicy` per entry to override them. Use `Merge` for an existing target Secret and supply distinct keys when merging into the Helm-managed Secret.
+
+The Deployment loads the chart ConfigMap, the chart Secret, then each additional target Secret in the order it first appears. For duplicate environment keys, the last source wins. Use the environment variable names the application expects, such as `DB_PASSWORD`, and the value format required by its configured secrets backend. Pods wait for their target Secrets on startup. After ESO refreshes a Secret, restart the Deployment to reload environment variables.
+
 ### Application Settings
 
 Configure core application settings:
@@ -228,6 +257,10 @@ kubectl logs -f deployment/superposition -n superposition
 | configs.superposition_version | string | `"v0.1.0"` |  |
 | configs.tenant_middleware_exclusion_list | string | `"/health,/assets/favicon.ico,/pkg/frontend.js,/pkg,/pkg/frontend_bg.wasm,/pkg/tailwind.css,/pkg/style.css,/assets,/admin,/oidc/login,/admin/organisations,/organisations,/organisations/switch/{organisation_id},/"` |  |
 | configs.worker_id | int | `1` |  |
+| externalSecretsOperator.enabled | bool | `false` | Create ExternalSecret resources and load their target Secrets into the application environment. |
+| externalSecretsOperator.externalSecrets.secrets | list | `[]` | ExternalSecrets in environment precedence order. Each entry needs a name and data or dataFrom. |
+| externalSecretsOperator.secretStore.kind | string | `"ClusterSecretStore"` | Use ClusterSecretStore or a SecretStore in the release namespace. |
+| externalSecretsOperator.secretStore.name | string | `""` | Name of an existing ESO store. |
 | fullnameOverride | string | `""` |  |
 | global.affinity | object | `{}` |  |
 | global.annotations | object | `{}` |  |
