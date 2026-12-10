@@ -35,6 +35,7 @@ use crate::api::functions::helpers::{
 };
 use crate::{
     api::functions::{helpers::get_published_functions_by_names, types::FunctionInfo},
+    function_sandbox::EgressPolicy,
     validation_functions::run_js_function,
 };
 
@@ -295,9 +296,12 @@ pub async fn validation_function_executor(
     )?;
 
     let args_owned = args.clone();
+    let egress = EgressPolicy::new(&workspace_context.settings.allowed_function_hosts);
     let handle = rustyscript::tokio::runtime::Handle::current();
     let result = handle
-        .spawn_blocking(move || run_js_function(code, args_owned, runtime_version))
+        .spawn_blocking(move || {
+            run_js_function(code, args_owned, runtime_version, egress)
+        })
         .await
         .map_err(|e| {
             log::error!("spawn_blocking join error: {:?}", e);
