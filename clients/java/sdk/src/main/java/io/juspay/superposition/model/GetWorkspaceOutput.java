@@ -56,6 +56,8 @@ public final class GetWorkspaceOutput implements SerializableStruct {
                 new RequiredTrait())
         .putMember("enable_change_reason_validation", PreludeSchemas.BOOLEAN,
                 new RequiredTrait())
+        .putMember("allowed_function_hosts", SharedSchemas.STRING_LIST,
+                new RequiredTrait())
         .putMember("workspace_lock", WorkspaceLock.$SCHEMA)
         .build();
 
@@ -76,6 +78,7 @@ public final class GetWorkspaceOutput implements SerializableStruct {
     private static final Schema $SCHEMA_AUTO_POPULATE_CONTROL = $SCHEMA.member("auto_populate_control");
     private static final Schema $SCHEMA_ENABLE_CONTEXT_VALIDATION = $SCHEMA.member("enable_context_validation");
     private static final Schema $SCHEMA_ENABLE_CHANGE_REASON_VALIDATION = $SCHEMA.member("enable_change_reason_validation");
+    private static final Schema $SCHEMA_ALLOWED_FUNCTION_HOSTS = $SCHEMA.member("allowed_function_hosts");
     private static final Schema $SCHEMA_WORKSPACE_LOCK = $SCHEMA.member("workspace_lock");
 
     private final transient String workspaceName;
@@ -95,6 +98,7 @@ public final class GetWorkspaceOutput implements SerializableStruct {
     private final transient boolean autoPopulateControl;
     private final transient boolean enableContextValidation;
     private final transient boolean enableChangeReasonValidation;
+    private final transient List<String> allowedFunctionHosts;
     private final transient WorkspaceLock workspaceLock;
 
     private GetWorkspaceOutput(Builder builder) {
@@ -115,6 +119,7 @@ public final class GetWorkspaceOutput implements SerializableStruct {
         this.autoPopulateControl = builder.autoPopulateControl;
         this.enableContextValidation = builder.enableContextValidation;
         this.enableChangeReasonValidation = builder.enableChangeReasonValidation;
+        this.allowedFunctionHosts = Collections.unmodifiableList(builder.allowedFunctionHosts);
         this.workspaceLock = builder.workspaceLock;
     }
 
@@ -197,6 +202,19 @@ public final class GetWorkspaceOutput implements SerializableStruct {
         return enableChangeReasonValidation;
     }
 
+    /**
+     * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname
+     * (api.example.com) or a wildcard for its subdomains (&#42;.example.com). An empty list blocks all
+     * network access from functions.
+     */
+    public List<String> allowedFunctionHosts() {
+        return allowedFunctionHosts;
+    }
+
+    public boolean hasAllowedFunctionHosts() {
+        return true;
+    }
+
     public WorkspaceLock workspaceLock() {
         return workspaceLock;
     }
@@ -232,12 +250,13 @@ public final class GetWorkspaceOutput implements SerializableStruct {
                && this.autoPopulateControl == that.autoPopulateControl
                && this.enableContextValidation == that.enableContextValidation
                && this.enableChangeReasonValidation == that.enableChangeReasonValidation
+               && Objects.equals(this.allowedFunctionHosts, that.allowedFunctionHosts)
                && Objects.equals(this.workspaceLock, that.workspaceLock);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(workspaceName, organisationId, organisationName, workspaceSchemaName, workspaceStatus, workspaceAdminEmail, configVersion, createdBy, lastModifiedBy, lastModifiedAt, createdAt, mandatoryDimensions, metrics, allowExperimentSelfApproval, autoPopulateControl, enableContextValidation, enableChangeReasonValidation, workspaceLock);
+        return Objects.hash(workspaceName, organisationId, organisationName, workspaceSchemaName, workspaceStatus, workspaceAdminEmail, configVersion, createdBy, lastModifiedBy, lastModifiedAt, createdAt, mandatoryDimensions, metrics, allowExperimentSelfApproval, autoPopulateControl, enableContextValidation, enableChangeReasonValidation, allowedFunctionHosts, workspaceLock);
     }
 
     @Override
@@ -268,6 +287,7 @@ public final class GetWorkspaceOutput implements SerializableStruct {
         serializer.writeBoolean($SCHEMA_AUTO_POPULATE_CONTROL, autoPopulateControl);
         serializer.writeBoolean($SCHEMA_ENABLE_CONTEXT_VALIDATION, enableContextValidation);
         serializer.writeBoolean($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION, enableChangeReasonValidation);
+        serializer.writeList($SCHEMA_ALLOWED_FUNCTION_HOSTS, allowedFunctionHosts, allowedFunctionHosts.size(), SharedSerde.StringListSerializer.INSTANCE);
         if (workspaceLock != null) {
             serializer.writeStruct($SCHEMA_WORKSPACE_LOCK, workspaceLock);
         }
@@ -292,9 +312,10 @@ public final class GetWorkspaceOutput implements SerializableStruct {
             case 12 -> (T) SchemaUtils.validateSameMember($SCHEMA_AUTO_POPULATE_CONTROL, member, autoPopulateControl);
             case 13 -> (T) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CONTEXT_VALIDATION, member, enableContextValidation);
             case 14 -> (T) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION, member, enableChangeReasonValidation);
-            case 15 -> (T) SchemaUtils.validateSameMember($SCHEMA_CONFIG_VERSION, member, configVersion);
-            case 16 -> (T) SchemaUtils.validateSameMember($SCHEMA_MANDATORY_DIMENSIONS, member, mandatoryDimensions);
-            case 17 -> (T) SchemaUtils.validateSameMember($SCHEMA_WORKSPACE_LOCK, member, workspaceLock);
+            case 15 -> (T) SchemaUtils.validateSameMember($SCHEMA_ALLOWED_FUNCTION_HOSTS, member, allowedFunctionHosts);
+            case 16 -> (T) SchemaUtils.validateSameMember($SCHEMA_CONFIG_VERSION, member, configVersion);
+            case 17 -> (T) SchemaUtils.validateSameMember($SCHEMA_MANDATORY_DIMENSIONS, member, mandatoryDimensions);
+            case 18 -> (T) SchemaUtils.validateSameMember($SCHEMA_WORKSPACE_LOCK, member, workspaceLock);
             default -> throw new IllegalArgumentException("Attempted to get non-existent member: " + member.id());
         };
     }
@@ -325,6 +346,7 @@ public final class GetWorkspaceOutput implements SerializableStruct {
         builder.autoPopulateControl(this.autoPopulateControl);
         builder.enableContextValidation(this.enableContextValidation);
         builder.enableChangeReasonValidation(this.enableChangeReasonValidation);
+        builder.allowedFunctionHosts(this.allowedFunctionHosts);
         builder.workspaceLock(this.workspaceLock);
         return builder;
     }
@@ -358,6 +380,7 @@ public final class GetWorkspaceOutput implements SerializableStruct {
         private boolean autoPopulateControl;
         private boolean enableContextValidation;
         private boolean enableChangeReasonValidation;
+        private List<String> allowedFunctionHosts;
         private WorkspaceLock workspaceLock;
 
         private Builder() {}
@@ -537,6 +560,20 @@ public final class GetWorkspaceOutput implements SerializableStruct {
         }
 
         /**
+         * Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname
+         * (api.example.com) or a wildcard for its subdomains (&#42;.example.com). An empty list blocks all
+         * network access from functions.
+         *
+         * <p><strong>Required</strong>
+         * @return this builder.
+         */
+        public Builder allowedFunctionHosts(List<String> allowedFunctionHosts) {
+            this.allowedFunctionHosts = Objects.requireNonNull(allowedFunctionHosts, "allowedFunctionHosts cannot be null");
+            tracker.setMember($SCHEMA_ALLOWED_FUNCTION_HOSTS);
+            return this;
+        }
+
+        /**
          * @return this builder.
          */
         public Builder workspaceLock(WorkspaceLock workspaceLock) {
@@ -569,9 +606,10 @@ public final class GetWorkspaceOutput implements SerializableStruct {
                 case 12 -> autoPopulateControl((boolean) SchemaUtils.validateSameMember($SCHEMA_AUTO_POPULATE_CONTROL, member, value));
                 case 13 -> enableContextValidation((boolean) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CONTEXT_VALIDATION, member, value));
                 case 14 -> enableChangeReasonValidation((boolean) SchemaUtils.validateSameMember($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION, member, value));
-                case 15 -> configVersion((String) SchemaUtils.validateSameMember($SCHEMA_CONFIG_VERSION, member, value));
-                case 16 -> mandatoryDimensions((List<String>) SchemaUtils.validateSameMember($SCHEMA_MANDATORY_DIMENSIONS, member, value));
-                case 17 -> workspaceLock((WorkspaceLock) SchemaUtils.validateSameMember($SCHEMA_WORKSPACE_LOCK, member, value));
+                case 15 -> allowedFunctionHosts((List<String>) SchemaUtils.validateSameMember($SCHEMA_ALLOWED_FUNCTION_HOSTS, member, value));
+                case 16 -> configVersion((String) SchemaUtils.validateSameMember($SCHEMA_CONFIG_VERSION, member, value));
+                case 17 -> mandatoryDimensions((List<String>) SchemaUtils.validateSameMember($SCHEMA_MANDATORY_DIMENSIONS, member, value));
+                case 18 -> workspaceLock((WorkspaceLock) SchemaUtils.validateSameMember($SCHEMA_WORKSPACE_LOCK, member, value));
                 default -> ShapeBuilder.super.setMemberValue(member, value);
             }
         }
@@ -626,6 +664,9 @@ public final class GetWorkspaceOutput implements SerializableStruct {
             if (!tracker.checkMember($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION)) {
                 tracker.setMember($SCHEMA_ENABLE_CHANGE_REASON_VALIDATION);
             }
+            if (!tracker.checkMember($SCHEMA_ALLOWED_FUNCTION_HOSTS)) {
+                allowedFunctionHosts(Collections.emptyList());
+            }
             return this;
         }
 
@@ -662,9 +703,10 @@ public final class GetWorkspaceOutput implements SerializableStruct {
                     case 12 -> builder.autoPopulateControl(de.readBoolean(member));
                     case 13 -> builder.enableContextValidation(de.readBoolean(member));
                     case 14 -> builder.enableChangeReasonValidation(de.readBoolean(member));
-                    case 15 -> builder.configVersion(de.readString(member));
-                    case 16 -> builder.mandatoryDimensions(SharedSerde.deserializeListMandatoryDimensions(member, de));
-                    case 17 -> builder.workspaceLock(WorkspaceLock.builder().deserializeMember(de, member).build());
+                    case 15 -> builder.allowedFunctionHosts(SharedSerde.deserializeStringList(member, de));
+                    case 16 -> builder.configVersion(de.readString(member));
+                    case 17 -> builder.mandatoryDimensions(SharedSerde.deserializeListMandatoryDimensions(member, de));
+                    case 18 -> builder.workspaceLock(WorkspaceLock.builder().deserializeMember(de, member).build());
                     default -> throw new IllegalArgumentException("Unexpected member: " + member.memberName());
                 }
             }

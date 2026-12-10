@@ -884,6 +884,7 @@ export const se_CreateWorkspaceCommand = async(
   let body: any;
   body = JSON.stringify(take(input, {
     'allow_experiment_self_approval': [],
+    'allowed_function_hosts': _ => _json(_),
     'auto_populate_control': [],
     'enable_change_reason_validation': [],
     'enable_context_validation': [],
@@ -2708,6 +2709,7 @@ export const se_UpdateWorkspaceCommand = async(
   let body: any;
   body = JSON.stringify(take(input, {
     'allow_experiment_self_approval': [],
+    'allowed_function_hosts': _ => _json(_),
     'auto_populate_control': [],
     'config_version': [],
     'enable_change_reason_validation': [],
@@ -3254,6 +3256,7 @@ export const de_CreateWorkspaceCommand = async(
   const data: Record<string, any> = __expectNonNull((__expectObject(await parseBody(output.body, context))), "body");
   const doc = take(data, {
     'allow_experiment_self_approval': __expectBoolean,
+    'allowed_function_hosts': _json,
     'auto_populate_control': __expectBoolean,
     'config_version': __expectString,
     'created_at': _ => __expectNonNull(__parseRfc3339DateTimeWithOffset(_)),
@@ -4177,6 +4180,7 @@ export const de_GetWorkspaceCommand = async(
   const data: Record<string, any> = __expectNonNull((__expectObject(await parseBody(output.body, context))), "body");
   const doc = take(data, {
     'allow_experiment_self_approval': __expectBoolean,
+    'allowed_function_hosts': _json,
     'auto_populate_control': __expectBoolean,
     'config_version': __expectString,
     'created_at': _ => __expectNonNull(__parseRfc3339DateTimeWithOffset(_)),
@@ -4539,6 +4543,7 @@ export const de_MigrateWorkspaceSchemaCommand = async(
   const data: Record<string, any> = __expectNonNull((__expectObject(await parseBody(output.body, context))), "body");
   const doc = take(data, {
     'allow_experiment_self_approval': __expectBoolean,
+    'allowed_function_hosts': _json,
     'auto_populate_control': __expectBoolean,
     'config_version': __expectString,
     'created_at': _ => __expectNonNull(__parseRfc3339DateTimeWithOffset(_)),
@@ -5216,6 +5221,7 @@ export const de_UpdateWorkspaceCommand = async(
   const data: Record<string, any> = __expectNonNull((__expectObject(await parseBody(output.body, context))), "body");
   const doc = take(data, {
     'allow_experiment_self_approval': __expectBoolean,
+    'allowed_function_hosts': _json,
     'auto_populate_control': __expectBoolean,
     'config_version': __expectString,
     'created_at': _ => __expectNonNull(__parseRfc3339DateTimeWithOffset(_)),
@@ -6511,6 +6517,7 @@ const de_CommandError = async(
   ): WorkspaceResponse => {
     return take(output, {
       'allow_experiment_self_approval': __expectBoolean,
+      'allowed_function_hosts': _json,
       'auto_populate_control': __expectBoolean,
       'config_version': __expectString,
       'created_at': (_: any) => __expectNonNull(__parseRfc3339DateTimeWithOffset(_)),

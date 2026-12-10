@@ -8696,6 +8696,13 @@
                     },
                     "enable_change_reason_validation": {
                         "type": "boolean"
+                    },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
                     }
                 },
                 "required": [
@@ -8762,12 +8769,20 @@
                     "enable_change_reason_validation": {
                         "type": "boolean"
                     },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
+                    },
                     "workspace_lock": {
                         "$ref": "#/components/schemas/WorkspaceLock"
                     }
                 },
                 "required": [
                     "allow_experiment_self_approval",
+                    "allowed_function_hosts",
                     "auto_populate_control",
                     "created_at",
                     "created_by",
@@ -10603,12 +10618,20 @@
                     "enable_change_reason_validation": {
                         "type": "boolean"
                     },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
+                    },
                     "workspace_lock": {
                         "$ref": "#/components/schemas/WorkspaceLock"
                     }
                 },
                 "required": [
                     "allow_experiment_self_approval",
+                    "allowed_function_hosts",
                     "auto_populate_control",
                     "created_at",
                     "created_by",
@@ -11100,12 +11123,20 @@
                     "enable_change_reason_validation": {
                         "type": "boolean"
                     },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
+                    },
                     "workspace_lock": {
                         "$ref": "#/components/schemas/WorkspaceLock"
                     }
                 },
                 "required": [
                     "allow_experiment_self_approval",
+                    "allowed_function_hosts",
                     "auto_populate_control",
                     "created_at",
                     "created_by",
@@ -12845,6 +12876,13 @@
                     },
                     "enable_change_reason_validation": {
                         "type": "boolean"
+                    },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
                     }
                 }
             },
@@ -12907,12 +12945,20 @@
                     "enable_change_reason_validation": {
                         "type": "boolean"
                     },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
+                    },
                     "workspace_lock": {
                         "$ref": "#/components/schemas/WorkspaceLock"
                     }
                 },
                 "required": [
                     "allow_experiment_self_approval",
+                    "allowed_function_hosts",
                     "auto_populate_control",
                     "created_at",
                     "created_by",
@@ -13311,12 +13357,20 @@
                     "enable_change_reason_validation": {
                         "type": "boolean"
                     },
+                    "allowed_function_hosts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions."
+                    },
                     "workspace_lock": {
                         "$ref": "#/components/schemas/WorkspaceLock"
                     }
                 },
                 "required": [
                     "allow_experiment_self_approval",
+                    "allowed_function_hosts",
                     "auto_populate_control",
                     "created_at",
                     "created_by",

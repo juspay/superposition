@@ -16,6 +16,7 @@ module Io.Superposition.Model.WorkspaceResponse (
     setAutoPopulateControl,
     setEnableContextValidation,
     setEnableChangeReasonValidation,
+    setAllowedFunctionHosts,
     setWorkspaceLock,
     build,
     WorkspaceResponseBuilder,
@@ -37,6 +38,7 @@ module Io.Superposition.Model.WorkspaceResponse (
     auto_populate_control,
     enable_context_validation,
     enable_change_reason_validation,
+    allowed_function_hosts,
     workspace_lock
 ) where
 import qualified Control.Applicative
@@ -72,6 +74,7 @@ data WorkspaceResponse = WorkspaceResponse {
     auto_populate_control :: Bool,
     enable_context_validation :: Bool,
     enable_change_reason_validation :: Bool,
+    allowed_function_hosts :: [] Data.Text.Text,
     workspace_lock :: Data.Maybe.Maybe Io.Superposition.Model.WorkspaceLock.WorkspaceLock
 } deriving (
   GHC.Show.Show,
@@ -98,6 +101,7 @@ instance Data.Aeson.ToJSON WorkspaceResponse where
         "auto_populate_control" Data.Aeson..= auto_populate_control a,
         "enable_context_validation" Data.Aeson..= enable_context_validation a,
         "enable_change_reason_validation" Data.Aeson..= enable_change_reason_validation a,
+        "allowed_function_hosts" Data.Aeson..= allowed_function_hosts a,
         "workspace_lock" Data.Aeson..= workspace_lock a
         ]
     
@@ -123,6 +127,7 @@ instance Data.Aeson.FromJSON WorkspaceResponse where
         Control.Applicative.<*> (v Data.Aeson..: "auto_populate_control")
         Control.Applicative.<*> (v Data.Aeson..: "enable_context_validation")
         Control.Applicative.<*> (v Data.Aeson..: "enable_change_reason_validation")
+        Control.Applicative.<*> (v Data.Aeson..: "allowed_function_hosts")
         Control.Applicative.<*> (v Data.Aeson..:? "workspace_lock")
     
 
@@ -146,6 +151,7 @@ data WorkspaceResponseBuilderState = WorkspaceResponseBuilderState {
     auto_populate_controlBuilderState :: Data.Maybe.Maybe Bool,
     enable_context_validationBuilderState :: Data.Maybe.Maybe Bool,
     enable_change_reason_validationBuilderState :: Data.Maybe.Maybe Bool,
+    allowed_function_hostsBuilderState :: Data.Maybe.Maybe ([] Data.Text.Text),
     workspace_lockBuilderState :: Data.Maybe.Maybe Io.Superposition.Model.WorkspaceLock.WorkspaceLock
 } deriving (
   GHC.Generics.Generic
@@ -170,6 +176,7 @@ defaultBuilderState = WorkspaceResponseBuilderState {
     auto_populate_controlBuilderState = Data.Maybe.Nothing,
     enable_context_validationBuilderState = Data.Maybe.Nothing,
     enable_change_reason_validationBuilderState = Data.Maybe.Nothing,
+    allowed_function_hostsBuilderState = Data.Maybe.Nothing,
     workspace_lockBuilderState = Data.Maybe.Nothing
 }
 
@@ -243,6 +250,10 @@ setEnableChangeReasonValidation :: Bool -> WorkspaceResponseBuilder ()
 setEnableChangeReasonValidation value =
    Control.Monad.State.Strict.modify (\s -> (s { enable_change_reason_validationBuilderState = Data.Maybe.Just value }))
 
+setAllowedFunctionHosts :: [] Data.Text.Text -> WorkspaceResponseBuilder ()
+setAllowedFunctionHosts value =
+   Control.Monad.State.Strict.modify (\s -> (s { allowed_function_hostsBuilderState = Data.Maybe.Just value }))
+
 setWorkspaceLock :: Data.Maybe.Maybe Io.Superposition.Model.WorkspaceLock.WorkspaceLock -> WorkspaceResponseBuilder ()
 setWorkspaceLock value =
    Control.Monad.State.Strict.modify (\s -> (s { workspace_lockBuilderState = value }))
@@ -267,6 +278,7 @@ build builder = do
     auto_populate_control' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.WorkspaceResponse.WorkspaceResponse.auto_populate_control is a required property.") Data.Either.Right (auto_populate_controlBuilderState st)
     enable_context_validation' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.WorkspaceResponse.WorkspaceResponse.enable_context_validation is a required property.") Data.Either.Right (enable_context_validationBuilderState st)
     enable_change_reason_validation' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.WorkspaceResponse.WorkspaceResponse.enable_change_reason_validation is a required property.") Data.Either.Right (enable_change_reason_validationBuilderState st)
+    allowed_function_hosts' <- Data.Maybe.maybe (Data.Either.Left "Io.Superposition.Model.WorkspaceResponse.WorkspaceResponse.allowed_function_hosts is a required property.") Data.Either.Right (allowed_function_hostsBuilderState st)
     workspace_lock' <- Data.Either.Right (workspace_lockBuilderState st)
     Data.Either.Right (WorkspaceResponse { 
         workspace_name = workspace_name',
@@ -286,6 +298,7 @@ build builder = do
         auto_populate_control = auto_populate_control',
         enable_context_validation = enable_context_validation',
         enable_change_reason_validation = enable_change_reason_validation',
+        allowed_function_hosts = allowed_function_hosts',
         workspace_lock = workspace_lock'
     })
 

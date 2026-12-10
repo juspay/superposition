@@ -255,5 +255,24 @@ impl UpdateWorkspaceFluentBuilder {
     pub fn get_enable_change_reason_validation(&self) -> &::std::option::Option<bool> {
                     self.inner.get_enable_change_reason_validation()
                 }
+    ///
+    /// Appends an item to `allowed_function_hosts`.
+    ///
+    /// To override the contents of this collection use [`set_allowed_function_hosts`](Self::set_allowed_function_hosts).
+    ///
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn allowed_function_hosts(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+                        self.inner = self.inner.allowed_function_hosts(input.into());
+                        self
+                    }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn set_allowed_function_hosts(mut self, input: ::std::option::Option<::std::vec::Vec::<::std::string::String>>) -> Self {
+                    self.inner = self.inner.set_allowed_function_hosts(input);
+                    self
+                }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn get_allowed_function_hosts(&self) -> &::std::option::Option<::std::vec::Vec::<::std::string::String>> {
+                    self.inner.get_allowed_function_hosts()
+                }
 }
 

@@ -37,6 +37,8 @@ pub struct CreateWorkspaceOutput  {
     pub enable_context_validation: bool,
     #[allow(missing_docs)] // documentation missing in model
     pub enable_change_reason_validation: bool,
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub allowed_function_hosts: ::std::vec::Vec::<::std::string::String>,
     /// Metadata for an active workspace write lock. Present only while another write operation is holding the workspace lease.
     pub workspace_lock: ::std::option::Option<crate::types::WorkspaceLock>,
 }
@@ -112,6 +114,10 @@ impl  CreateWorkspaceOutput  {
     pub fn enable_change_reason_validation(&self) -> bool {
         self.enable_change_reason_validation
     }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn allowed_function_hosts(&self) -> &[::std::string::String] {
+        use std::ops::Deref; self.allowed_function_hosts.deref()
+    }
     /// Metadata for an active workspace write lock. Present only while another write operation is holding the workspace lease.
     pub fn workspace_lock(&self) -> ::std::option::Option<&crate::types::WorkspaceLock> {
         self.workspace_lock.as_ref()
@@ -145,6 +151,7 @@ pub struct CreateWorkspaceOutputBuilder {
     pub(crate) auto_populate_control: ::std::option::Option<bool>,
     pub(crate) enable_context_validation: ::std::option::Option<bool>,
     pub(crate) enable_change_reason_validation: ::std::option::Option<bool>,
+    pub(crate) allowed_function_hosts: ::std::option::Option<::std::vec::Vec::<::std::string::String>>,
     pub(crate) workspace_lock: ::std::option::Option<crate::types::WorkspaceLock>,
 }
 impl CreateWorkspaceOutputBuilder {
@@ -389,6 +396,25 @@ impl CreateWorkspaceOutputBuilder {
     pub fn get_enable_change_reason_validation(&self) -> &::std::option::Option<bool> {
         &self.enable_change_reason_validation
     }
+    /// Appends an item to `allowed_function_hosts`.
+    ///
+    /// To override the contents of this collection use [`set_allowed_function_hosts`](Self::set_allowed_function_hosts).
+    ///
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn allowed_function_hosts(mut self, input: impl ::std::convert::Into<::std::string::String>) -> Self {
+        let mut v = self.allowed_function_hosts.unwrap_or_default();
+                        v.push(input.into());
+                        self.allowed_function_hosts = ::std::option::Option::Some(v);
+                        self
+    }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn set_allowed_function_hosts(mut self, input: ::std::option::Option<::std::vec::Vec::<::std::string::String>>) -> Self {
+        self.allowed_function_hosts = input; self
+    }
+    /// Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.
+    pub fn get_allowed_function_hosts(&self) -> &::std::option::Option<::std::vec::Vec::<::std::string::String>> {
+        &self.allowed_function_hosts
+    }
     /// Metadata for an active workspace write lock. Present only while another write operation is holding the workspace lease.
     pub fn workspace_lock(mut self, input: crate::types::WorkspaceLock) -> Self {
         self.workspace_lock = ::std::option::Option::Some(input);
@@ -419,6 +445,7 @@ impl CreateWorkspaceOutputBuilder {
     /// - [`auto_populate_control`](crate::operation::create_workspace::builders::CreateWorkspaceOutputBuilder::auto_populate_control)
     /// - [`enable_context_validation`](crate::operation::create_workspace::builders::CreateWorkspaceOutputBuilder::enable_context_validation)
     /// - [`enable_change_reason_validation`](crate::operation::create_workspace::builders::CreateWorkspaceOutputBuilder::enable_change_reason_validation)
+    /// - [`allowed_function_hosts`](crate::operation::create_workspace::builders::CreateWorkspaceOutputBuilder::allowed_function_hosts)
     pub fn build(self) -> ::std::result::Result<crate::operation::create_workspace::CreateWorkspaceOutput, ::aws_smithy_types::error::operation::BuildError> {
         ::std::result::Result::Ok(
             crate::operation::create_workspace::CreateWorkspaceOutput {
@@ -499,6 +526,11 @@ impl CreateWorkspaceOutputBuilder {
                 enable_change_reason_validation: self.enable_change_reason_validation
                     .ok_or_else(||
                         ::aws_smithy_types::error::operation::BuildError::missing_field("enable_change_reason_validation", "enable_change_reason_validation was not specified but it is required when building CreateWorkspaceOutput")
+                    )?
+                ,
+                allowed_function_hosts: self.allowed_function_hosts
+                    .ok_or_else(||
+                        ::aws_smithy_types::error::operation::BuildError::missing_field("allowed_function_hosts", "allowed_function_hosts was not specified but it is required when building CreateWorkspaceOutput")
                     )?
                 ,
                 workspace_lock: self.workspace_lock

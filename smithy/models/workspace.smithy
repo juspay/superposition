@@ -24,6 +24,7 @@ resource Workspace {
         auto_populate_control: Boolean
         enable_context_validation: Boolean
         enable_change_reason_validation: Boolean
+        allowed_function_hosts: StringList
         workspace_lock: WorkspaceLock
     }
     list: ListWorkspace
@@ -87,6 +88,9 @@ structure CreateWorkspaceRequest for Workspace with [OrganisationMixin] {
     $enable_context_validation
 
     $enable_change_reason_validation
+
+    @documentation("Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.")
+    $allowed_function_hosts
 }
 
 structure UpdateWorkspaceRequest for Workspace with [OrganisationMixin] {
@@ -113,6 +117,9 @@ structure UpdateWorkspaceRequest for Workspace with [OrganisationMixin] {
     $enable_context_validation
 
     $enable_change_reason_validation
+
+    @documentation("Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.")
+    $allowed_function_hosts
 }
 
 structure WorkspaceSelectorRequest for Workspace with [OrganisationMixin] {
@@ -171,6 +178,10 @@ structure WorkspaceResponse for Workspace {
 
     @required
     $enable_change_reason_validation
+
+    @required
+    @documentation("Hosts that functions in this workspace may call with fetch. Each entry is an exact hostname (api.example.com) or a wildcard for its subdomains (*.example.com). An empty list blocks all network access from functions.")
+    $allowed_function_hosts
 
     $workspace_lock
 }

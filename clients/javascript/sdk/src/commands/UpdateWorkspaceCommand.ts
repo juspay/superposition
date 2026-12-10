@@ -56,6 +56,9 @@ export interface UpdateWorkspaceCommandOutput extends WorkspaceResponse, __Metad
  *   auto_populate_control: true || false,
  *   enable_context_validation: true || false,
  *   enable_change_reason_validation: true || false,
+ *   allowed_function_hosts: [ // StringList
+ *     "STRING_VALUE",
+ *   ],
  * };
  * const command = new UpdateWorkspaceCommand(input);
  * const response = await client.send(command);
@@ -79,6 +82,9 @@ export interface UpdateWorkspaceCommandOutput extends WorkspaceResponse, __Metad
  * //   auto_populate_control: true || false, // required
  * //   enable_context_validation: true || false, // required
  * //   enable_change_reason_validation: true || false, // required
+ * //   allowed_function_hosts: [ // StringList // required
+ * //     "STRING_VALUE",
+ * //   ],
  * //   workspace_lock: { // WorkspaceLock
  * //     lock_id: "STRING_VALUE", // required
  * //     operation: "STRING_VALUE", // required
