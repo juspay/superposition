@@ -2,6 +2,15 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.122.0 - 2026-12-11
+### Package updates
+- helm bumped to helm-v0.1.0
+### Global changes
+#### Bug Fixes
+- track helm chart as a cocogitto package (#1210) - (068e3f5) - sauraww
+
+- - -
+
 ## v0.121.1 - 2026-12-09
 ### Package updates
 - service_utils bumped to service_utils-v0.46.6
