@@ -80,6 +80,7 @@ pub async fn get_config_version(
                 ),
                 &workspace_context.schema_name,
                 &state.redis,
+                state.redis_primary_read_percentage,
                 &state.db_pool,
                 |conn| {
                     config_versions::config_versions
@@ -186,6 +187,7 @@ impl ResolveRequestData {
             format!("{}{LAST_MODIFIED_KEY_SUFFIX}", **schema_name),
             schema_name,
             &state.redis,
+            state.redis_primary_read_percentage,
             &state.db_pool,
             |conn| get_max_created_at(conn, schema_name),
         )
@@ -203,6 +205,7 @@ impl ResolveRequestData {
             format!("{}::{}{CONFIG_KEY_SUFFIX}", **schema_name, config_version,),
             schema_name,
             &state.redis,
+            state.redis_primary_read_percentage,
             &state.db_pool,
             |conn| {
                 generate_config_from_version(

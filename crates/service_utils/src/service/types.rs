@@ -106,6 +106,7 @@ pub struct AppState {
     pub superposition_token: String,
     pub kronos_dispatch_token: String,
     pub redis: Option<fred::clients::RedisPool>,
+    pub redis_primary_read_percentage: u8,
     pub workspace_lock_default_ttl: Duration,
     pub workspace_lock_batch_ttl: Duration,
     pub http_client: reqwest::Client,

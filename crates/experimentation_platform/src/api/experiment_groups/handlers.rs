@@ -348,6 +348,7 @@ async fn list_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| {
             event_log::table
@@ -389,6 +390,7 @@ async fn list_handler(
             key,
             &workspace_context.schema_name,
             &state.redis,
+            state.redis_primary_read_percentage,
             &state.db_pool,
             |conn| {
                 list_experiment_groups_db(
