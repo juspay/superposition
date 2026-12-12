@@ -6,9 +6,10 @@ use strum::IntoEnumIterator;
 use superposition_types::{
     Resource,
     api::authz::{
-        ResourceActionType,
+        PolicyEffect, ResourceActionType,
         casbin::{ActionGroupPolicyRequest, GroupingPolicyRequest, PolicyRequest},
     },
+    custom_query::{CustomQuery, Query},
     database::models::NonEmptyString,
 };
 
@@ -30,6 +31,8 @@ use crate::{
         },
     },
     providers::alert_provider::enqueue_alert,
+    query_updater::use_signal_from_query,
+    types::{AdminPageParams, Envs},
 };
 
 #[component]
@@ -199,6 +202,7 @@ impl DropdownOption for Resource {
 #[component]
 fn PolicyViewer(
     authz_scope: StoredValue<AuthzScope>,
+    effect: PolicyEffect,
     resource_action_map_resource: LeptosResource<
         (),
         HashMap<Resource, Vec<ResourceActionType>>,
@@ -222,20 +226,20 @@ fn PolicyViewer(
                 .await
                 .map(|res| {
                     res.into_iter()
+                        .filter(|r| r.effect == effect)
                         .enumerate()
                         .map(|(idx, r)| {
-                            let sub = r.first().cloned().unwrap_or_default();
-                            let dom = r.get(1).cloned().unwrap_or_default();
-                            let obj = r.get(2).cloned().unwrap_or_default();
-                            let act = r.get(3).cloned().unwrap_or_default();
-                            let attr = r.get(4).cloned().unwrap_or_default();
                             Map::from_iter([
                                 ("idx".to_string(), Value::String(idx.to_string())),
-                                ("sub".to_string(), Value::String(sub)),
-                                ("domain".to_string(), Value::String(dom)),
-                                ("obj".to_string(), Value::String(obj)),
-                                ("act".to_string(), Value::String(act)),
-                                ("attr".to_string(), Value::String(attr)),
+                                ("sub".to_string(), Value::String(r.sub)),
+                                ("domain".to_string(), Value::String(r.domain)),
+                                ("obj".to_string(), Value::String(r.obj)),
+                                ("act".to_string(), Value::String(r.act)),
+                                ("attr".to_string(), Value::String(r.attr)),
+                                (
+                                    "effect".to_string(),
+                                    Value::String(r.effect.to_string()),
+                                ),
                             ])
                         })
                         .collect()
@@ -300,6 +304,7 @@ fn PolicyViewer(
                     NonEmptyString::try_from(attr)
                         .or_else(|_| NonEmptyString::try_from("*".to_string()))?,
                 ),
+                effect,
             },
             authz_scope.get_value(),
         )
@@ -318,10 +323,25 @@ fn PolicyViewer(
     });
 
     view! {
-        <div class="card bg-base-100 shadow">
+        <div class=match effect {
+            PolicyEffect::Allow => "card bg-base-100 shadow",
+            PolicyEffect::Deny => "card bg-base-100 shadow border border-error/40",
+        }>
             <div class="card-body gap-4">
-                <h3 class="card-title">"Grant permission"</h3>
-                <div class="flex flex-wrap gap-4">
+                {match effect {
+                    PolicyEffect::Allow => {
+                        view! { <h3 class="card-title">"Grant permission"</h3> }.into_view()
+                    }
+                    PolicyEffect::Deny => {
+                        view! {
+                            <h3 class="card-title">"Deny rules"</h3>
+                            <p class="text-sm text-gray-600">
+                                "A deny overrides grants made at this level or below. It cannot override grants made at a higher level."
+                            </p>
+                        }
+                            .into_view()
+                    }
+                }} <div class="flex flex-wrap gap-4">
                     <div class="form-control">
                         <Label title="Subject" description="User or role name" />
                         <input
@@ -369,9 +389,7 @@ fn PolicyViewer(
                             placeholder="*"
                         />
                     </div>
-                </div>
-
-                <div class="flex gap-2">
+                </div> <div class="flex gap-2">
                     <Button
                         text="Add"
                         icon_class="ri-add-line"
@@ -385,8 +403,7 @@ fn PolicyViewer(
                             policies_resource.refetch();
                         }
                     />
-                </div>
-                <TabularViewer columns resource=policies_resource />
+                </div> <TabularViewer columns resource=policies_resource />
             </div>
         </div>
         {move || match delete_item_rws.get() {
@@ -1211,6 +1228,12 @@ pub fn AuthzEditor(
     authz_scope: AuthzScope,
 ) -> impl IntoView {
     let authz_scope = StoredValue::new(authz_scope);
+    let deny_policies_enabled = use_context::<Envs>()
+        .map(|envs| envs.authz_capabilities.deny_policies)
+        .unwrap_or_default();
+    let (admin_params_rws,) = use_signal_from_query(move |query_string| {
+        (Query::<AdminPageParams>::extract_non_empty(query_string).into_inner(),)
+    });
 
     let resource_action_map_resource = create_blocking_resource(
         move || (),
@@ -1231,7 +1254,14 @@ pub fn AuthzEditor(
             </div>
 
             <div class="flex flex-col gap-6">
-                <PolicyViewer authz_scope resource_action_map_resource />
+                <PolicyViewer authz_scope effect=PolicyEffect::Allow resource_action_map_resource />
+                <Show when=move || deny_policies_enabled>
+                    <PolicyViewer
+                        authz_scope
+                        effect=PolicyEffect::Deny
+                        resource_action_map_resource
+                    />
+                </Show>
                 <RolePolicyViewer authz_scope />
                 {match authz_scope.get_value() {
                     AuthzScope::Admin => {
@@ -1239,7 +1269,9 @@ pub fn AuthzEditor(
                     }
                     AuthzScope::Org(_) | AuthzScope::Workspace(_, _) => {
                         view! {
-                            <Show when=move || false>
+                            <Show when=move || {
+                                admin_params_rws.with(|p| p.admin.unwrap_or_default())
+                            }>
                                 <DomainResourceActionGroupViewer
                                     resource_action_map_resource
                                     authz_scope

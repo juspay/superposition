@@ -216,6 +216,7 @@ async fn get_handler(
     key: Path<DefaultConfigKey>,
     db_conn: DbConnection,
 ) -> superposition::Result<Json<DefaultConfig>> {
+    _auth_z.authorized(&[&key]).await?;
     let DbConnection(mut conn) = db_conn;
     let res = fetch_default_key(&key, &mut conn, &workspace_context.schema_name)?;
     Ok(Json(res))

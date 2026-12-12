@@ -24,7 +24,8 @@ long as replicas share the same PostgreSQL database and Redis cache.
 - Do not expose deployments with `AUTH_PROVIDER=DISABLED` to the public
   internet.
 - Prefer OIDC for authentication on public or team-facing environments.
-- Use Casbin if you need workspace and organisation-level authorization rules.
+- Use Casbin if you need workspace and organisation-level authorization rules
+  (see [Authorization](./authorization.md)).
 - Set `MASTER_ENCRYPTION_KEY` before creating workspaces if you plan to use
   encrypted secrets.
 - Store production secret material in AWS KMS, Google Cloud KMS (via
