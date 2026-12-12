@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use rustyscript::{Module, Runtime, RuntimeOptions, json_args};
+use rustyscript::{Module, Runtime, json_args};
 use serde::Serialize;
 use superposition_macros::{bad_argument, validation_error};
 
@@ -18,7 +18,12 @@ use superposition_types::{
     result as superposition,
 };
 
-use crate::api::functions::helpers::inject_secrets_and_variables_into_code;
+use crate::{
+    api::functions::helpers::inject_secrets_and_variables_into_code,
+    function_sandbox::runtime_options,
+};
+
+const FUNCTION_TIMEOUT: Duration = Duration::from_millis(1500);
 
 #[derive(Serialize)]
 struct FunctionPayload {
@@ -28,6 +33,13 @@ struct FunctionPayload {
 }
 
 const FUNCTION_WRAPPER: &str = r#"
+// Sandbox: remove the Deno namespace (Deno.connect, Deno.resolveDns, ...)
+// before user code runs, and fail closed if that doesn't work.
+delete globalThis.Deno;
+if (typeof globalThis.Deno !== "undefined") {
+    throw new Error("function sandbox: failed to remove Deno namespace");
+}
+
 let logBuffer = [];
 const originalConsole = console;
 const customConsole = {
@@ -82,11 +94,7 @@ pub fn run_js_function(
     let wrapped_code = generate_wrapped_code(&code);
     let module = Module::new("function.js", &wrapped_code);
 
-    let runtime_options = RuntimeOptions {
-        timeout: Duration::from_millis(1500),
-        // import_provider: Some(Box::new(DenyFileImportProvider::default())),
-        ..Default::default()
-    };
+    let runtime_options = runtime_options(FUNCTION_TIMEOUT);
 
     let mut runtime = Runtime::new(runtime_options).map_err(|e| {
         let err_str = e.to_string();
@@ -169,10 +177,7 @@ pub fn compile_fn(
     })?;
 
     let module = Module::new("type_check.js", &type_check_code);
-    let runtime_options = RuntimeOptions {
-        timeout: Duration::from_millis(1500),
-        ..Default::default()
-    };
+    let runtime_options = runtime_options(FUNCTION_TIMEOUT);
 
     let mut runtime = Runtime::new(runtime_options).map_err(|e| {
         let err_str = e.to_string();
@@ -250,4 +255,52 @@ pub fn compile_fn(
         })?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Detailed sandbox behaviour is tested in `function_sandbox`; this only
+    /// checks that function execution goes through it.
+    #[test]
+    fn functions_run_sandboxed() {
+        let code = FunctionCode(
+            r#"async function execute() {
+                let importResult;
+                try { await import("https://example.com/m.js"); importResult = "ALLOWED"; }
+                catch (e) { importResult = e.message; }
+                return typeof Deno + " | " + importResult;
+            }"#
+            .to_string(),
+        );
+        let args = FunctionExecutionRequest::ChangeReasonValidationFunctionRequest {
+            change_reason: ChangeReason::default(),
+        };
+        let out = run_js_function(code, args, FunctionRuntimeVersion::V1)
+            .unwrap_or_else(|(e, _)| panic!("{e}"))
+            .fn_output;
+        assert_eq!(
+            out,
+            "undefined | Importing modules ('https://example.com/m.js') is not allowed from functions"
+        );
+    }
+
+    #[test]
+    fn wrapper_removes_deno_and_keeps_web_apis() {
+        let code = FunctionCode(
+            r#"async function execute() {
+                await new Promise(r => setTimeout(r, 1));
+                return [typeof Deno, typeof fetch, typeof URL, typeof TextEncoder].join();
+            }"#
+            .to_string(),
+        );
+        let args = FunctionExecutionRequest::ChangeReasonValidationFunctionRequest {
+            change_reason: ChangeReason::default(),
+        };
+        let out = run_js_function(code, args, FunctionRuntimeVersion::V1)
+            .unwrap_or_else(|(e, _)| panic!("{e}"))
+            .fn_output;
+        assert_eq!(out, "undefined,function,function,function");
+    }
 }
