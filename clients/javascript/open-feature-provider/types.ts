@@ -70,7 +70,7 @@ export interface FfiExperimentGroup {
     traffic_percentage: number;
     member_experiment_ids: string[];
     group_type: "SYSTEM_GENERATED" | "USER_CREATED";
-    buckets: Bucket[];
+    buckets: Array<Bucket | null>;
 }
 
 export interface Bucket {
