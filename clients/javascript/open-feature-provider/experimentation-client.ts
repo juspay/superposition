@@ -41,7 +41,7 @@ export interface ExperimentGroup {
     member_experiment_ids: string[];
     traffic_percentage: number;
     group_type: GroupType;
-    buckets: Bucket[];
+    buckets: Array<Bucket | null>;
 }
 
 export class ExperimentationClient {
@@ -232,11 +232,17 @@ export class ExperimentationClient {
                     group_type:
                         (exp_group.group_type as GroupType) ||
                         GroupType.USER_CREATED,
+                    // The allocator indexes this sparse array by bucket number.
+                    // Keep null slots; filtering would shift later assignments.
                     buckets:
-                        exp_group.buckets?.map((bucket) => ({
-                            variant_id: bucket.variant_id || "",
-                            experiment_id: bucket.experiment_id || "",
-                        })) || [],
+                        exp_group.buckets?.map((bucket) =>
+                            bucket === null
+                                ? null
+                                : {
+                                      variant_id: bucket.variant_id || "",
+                                      experiment_id: bucket.experiment_id || "",
+                                  },
+                        ) ?? [],
                 });
             }
 
