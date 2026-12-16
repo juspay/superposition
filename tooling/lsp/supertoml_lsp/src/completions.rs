@@ -808,7 +808,11 @@ fn determine_cursor_context(
     let mut entry_inline_table_depth = 0;
 
     for (idx, line) in lines[..up_to].iter().enumerate() {
-        let trimmed = line.trim();
+        let mut trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            trimmed = utils::find_comment_start(trimmed)
+                .map_or(trimmed, |start| trimmed[..start].trim_end());
+        }
 
         if trimmed == "[[overrides]]" {
             in_overrides = true;
@@ -1220,6 +1224,25 @@ fn extract_key_after_equals_in_context(line: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn override_key_completion_accepts_commented_header() {
+        let text = r#"[default-configs]
+enabled = { value = false, schema = { type = "boolean" } }
+[dimensions]
+region = { position = 1, schema = { type = "string" } }
+[[overrides]] # Europe
+_context_ = { region = "eu" }
+enabled = true
+
+"#;
+        let Some(CompletionResponse::Array(items)) = compute(text, Position::new(7, 0))
+        else {
+            panic!("expected override key completions");
+        };
+        let labels: Vec<_> = items.iter().map(|item| item.label.as_str()).collect();
+        assert_eq!(labels, ["enabled"]);
+    }
 
     #[test]
     fn test_schema_to_completions_with_enum() {
