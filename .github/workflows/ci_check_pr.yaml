@@ -156,9 +156,9 @@ jobs:
                   node-version: 26.13.0
 
             - name: Install wasm-pack
-              uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
+              uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
               with:
-                  version: v0.15.1
+                  tool: wasm-pack@0.15.1
 
             - name: Set up JDK
               uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
