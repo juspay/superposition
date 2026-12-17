@@ -9,6 +9,7 @@ use superposition_types::database::models::experimentation::{
 
 use crate::components::datetime::Datetime;
 use crate::components::dropdown::utils::DropdownOption;
+use crate::components::tooltip::{TextTooltip, TooltipPosition};
 use crate::components::{
     button::Button,
     table::{Table, types::Column},
@@ -37,14 +38,15 @@ fn ExperimentInfo(experiment: StoredValue<ExperimentResponse>) -> impl IntoView 
                 </div>
                 <div class="h-fit w-[300px]">
                     <div class="stat-title">Description</div>
-                    <div
-                        class="tooltip tooltip-bottom w-[inherit] text-left"
-                        data-tip=experiment.with_value(|v| String::from(&v.description))
+                    <TextTooltip
+                        text=experiment.with_value(|v| String::from(&v.description))
+                        position=TooltipPosition::Bottom
+                        class="w-[inherit] text-left"
                     >
                         <div class="stat-value text-sm text-ellipsis overflow-hidden">
                             {experiment.with_value(|v| String::from(&v.description))}
                         </div>
-                    </div>
+                    </TextTooltip>
                 </div>
                 <div class="h-fit w-[300px]">
                     <div class="stat-title">Created by</div>
@@ -70,14 +72,15 @@ fn ExperimentInfo(experiment: StoredValue<ExperimentResponse>) -> impl IntoView 
                         view! {
                             <div class="h-fit w-[300px]">
                                 <div class="stat-title">Experiment group</div>
-                                <div
-                                    class="tooltip tooltip-bottom w-[inherit] text-left"
-                                    data-tip=&experiment_group_id
+                                <TextTooltip
+                                    text=&experiment_group_id
+                                    position=TooltipPosition::Bottom
+                                    class="w-[inherit] text-left"
                                 >
                                     <div class="stat-value text-sm text-ellipsis overflow-hidden">
                                         {experiment_group_id}
                                     </div>
-                                </div>
+                                </TextTooltip>
                             </div>
                         }
                             .into_view()
@@ -123,14 +126,15 @@ fn ExperimentInfo(experiment: StoredValue<ExperimentResponse>) -> impl IntoView 
                 </div>
                 <div class="h-fit w-[300px]">
                     <div class="stat-title">Change Reason</div>
-                    <div
-                        class="tooltip tooltip-bottom w-[inherit] text-left"
-                        data-tip=experiment.with_value(|v| String::from(&v.change_reason))
+                    <TextTooltip
+                        text=experiment.with_value(|v| String::from(&v.change_reason))
+                        position=TooltipPosition::Bottom
+                        class="w-[inherit] text-left"
                     >
                         <div class="stat-value text-sm text-ellipsis overflow-hidden">
                             {experiment.with_value(|v| String::from(&v.change_reason))}
                         </div>
-                    </div>
+                    </TextTooltip>
                 </div>
                 <div class="h-fit w-[300px]">
                     <div class="stat-title">Experiment Type</div>

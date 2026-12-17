@@ -348,6 +348,7 @@ pub fn derive_query_param(input: TokenStream) -> TokenStream {
 struct AuthorizedArgs {
     action: Option<String>,
     resource: Option<String>,
+    condition_scoped: bool,
 }
 
 impl Parse for AuthorizedArgs {
@@ -361,7 +362,14 @@ impl Parse for AuthorizedArgs {
         let parsed =
             syn::punctuated::Punctuated::<syn::Meta, Token![,]>::parse_terminated(input)?;
 
+        let mut condition_scoped = None;
         for meta in parsed {
+            if let syn::Meta::Path(path) = &meta {
+                if path.is_ident("condition_scoped") {
+                    condition_scoped = Some(path.clone());
+                    continue;
+                }
+            }
             let syn::Meta::NameValue(nv) = meta else {
                 return Err(syn::Error::new_spanned(
                     meta,
@@ -409,12 +417,22 @@ impl Parse for AuthorizedArgs {
                     return Err(syn::Error::new_spanned(
                         &nv.path,
                         format!(
-                            "Unknown attribute parameter: '{}'. Valid parameters are 'action' and 'resource'",
+                            "Unknown attribute parameter: '{}'. Valid parameters are 'action', 'resource' and 'condition_scoped'",
                             unknown
                         ),
                     ));
                 }
             }
+        }
+
+        if let Some(path) = condition_scoped {
+            if args.resource.is_none() {
+                return Err(syn::Error::new_spanned(
+                    path,
+                    "condition_scoped needs a resource override; otherwise set it on declare_resource!",
+                ));
+            }
+            args.condition_scoped = true;
         }
 
         Ok(args)
@@ -439,29 +457,16 @@ impl Parse for AuthorizedArgs {
 /// - `#[authorized(action = "custom_action")]` - explicit action, resource from __DECLARED_RESOURCE__
 /// - `#[authorized(resource = Secret)]` - action from fn_name, explicit resource override
 /// - `#[authorized(action = "custom_action", resource = Secret)]` - both explicit
+/// - `#[authorized(resource = Context, condition_scoped)]` - condition-scoped resource override
 #[proc_macro_attribute]
 pub fn authorized(attr: TokenStream, item: TokenStream) -> TokenStream {
     // Parse the function
     let mut input_fn = parse_macro_input!(item as ItemFn);
     let fn_name = input_fn.sig.ident.to_string();
 
-    let service_utils_path: syn::Path = match crate_name("service_utils") {
-        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
-        Ok(FoundCrate::Name(name)) => {
-            let ident = format_ident!("{}", name);
-            syn::parse_quote!(::#ident)
-        }
-        Err(_) => syn::parse_quote!(::service_utils),
-    };
+    let service_utils_path = crate_path("service_utils");
 
-    let superposition_types_path: syn::Path = match crate_name("superposition_types") {
-        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
-        Ok(FoundCrate::Name(name)) => {
-            let ident = format_ident!("{}", name);
-            syn::parse_quote!(::#ident)
-        }
-        Err(_) => syn::parse_quote!(::superposition_types),
-    };
+    let superposition_types_path = crate_path("superposition_types");
 
     // Parse attribute arguments using proper syn parsing
     let args = parse_macro_input!(attr as AuthorizedArgs);
@@ -497,8 +502,10 @@ pub fn authorized(attr: TokenStream, item: TokenStream) -> TokenStream {
     {
         // Use explicit override
         let resource_ident = format_ident!("{}", override_resource);
+        let scope = scope_path(&service_utils_path, args.condition_scoped);
         (
             quote! {
+                type Scope = #scope;
                 fn resource() -> #superposition_types_path::Resource {
                     #superposition_types_path::Resource::#resource_ident
                 }
@@ -509,6 +516,7 @@ pub fn authorized(attr: TokenStream, item: TokenStream) -> TokenStream {
         // Use __DECLARED_RESOURCE__ from file-level declare_resource! macro
         (
             quote! {
+                type Scope = __DeclaredScope;
                 fn resource() -> #superposition_types_path::Resource {
                     __DECLARED_RESOURCE__
                 }
@@ -543,6 +551,29 @@ pub fn authorized(attr: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
+/// Path to `name` as seen from the crate using the macro.
+fn crate_path(name: &str) -> syn::Path {
+    match crate_name(name) {
+        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
+        Ok(FoundCrate::Name(found)) => {
+            let ident = format_ident!("{}", found);
+            syn::parse_quote!(::#ident)
+        }
+        Err(_) => {
+            let ident = format_ident!("{}", name);
+            syn::parse_quote!(::#ident)
+        }
+    }
+}
+
+fn scope_path(service_utils_path: &syn::Path, condition_scoped: bool) -> syn::Path {
+    if condition_scoped {
+        syn::parse_quote!(#service_utils_path::middlewares::auth_z::ConditionScoped)
+    } else {
+        syn::parse_quote!(#service_utils_path::middlewares::auth_z::Unscoped)
+    }
+}
+
 fn pascal_case(s: &str) -> String {
     s.split(&['-', '_'])
         .map(|word| {
@@ -555,30 +586,58 @@ fn pascal_case(s: &str) -> String {
         .collect()
 }
 
+struct DeclareResourceArgs {
+    resource: syn::Ident,
+    condition_scoped: bool,
+}
+
+impl Parse for DeclareResourceArgs {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let resource = input.parse()?;
+        let condition_scoped = if input.parse::<Option<Token![,]>>()?.is_some() {
+            let flag: syn::Ident = input.parse()?;
+            if flag != "condition_scoped" {
+                return Err(syn::Error::new_spanned(flag, "expected `condition_scoped`"));
+            }
+            true
+        } else {
+            false
+        };
+        Ok(Self {
+            resource,
+            condition_scoped,
+        })
+    }
+}
+
 /// Declares the default resource for all #[authorized] handlers in this module.
 /// Must be used once at the top of any handlers file that uses #[authorized].
+/// `condition_scoped` marks resources whose operations carry a condition: their key
+/// checks then require it.
 ///
 /// # Example
 /// ```ignore
 /// declare_resource!(Config);
+/// declare_resource!(Context, condition_scoped);
 /// ```
 #[proc_macro]
 pub fn declare_resource(input: TokenStream) -> TokenStream {
-    let resource = parse_macro_input!(input as syn::Ident);
+    let DeclareResourceArgs {
+        resource,
+        condition_scoped,
+    } = parse_macro_input!(input as DeclareResourceArgs);
 
-    let superposition_types_path: syn::Path = match crate_name("superposition_types") {
-        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
-        Ok(FoundCrate::Name(name)) => {
-            let ident = format_ident!("{}", name);
-            syn::parse_quote!(::#ident)
-        }
-        Err(_) => syn::parse_quote!(::superposition_types),
-    };
+    let superposition_types_path = crate_path("superposition_types");
+
+    let service_utils_path = crate_path("service_utils");
+    let scope = scope_path(&service_utils_path, condition_scoped);
 
     quote! {
         #[doc(hidden)]
         const __DECLARED_RESOURCE__: #superposition_types_path::Resource =
             #superposition_types_path::Resource::#resource;
+        #[doc(hidden)]
+        type __DeclaredScope = #scope;
     }
     .into()
 }

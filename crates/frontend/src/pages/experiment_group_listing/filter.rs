@@ -15,7 +15,7 @@ use web_sys::MouseEvent;
 
 use crate::{
     components::{
-        badge::{GlassyPills, GrayPill, ListPills},
+        badge::{GlassyPills, ListPills, Pill},
         button::{Button, ButtonStyle},
         condition_pills::Condition,
         context_form::ContextForm,
@@ -121,7 +121,7 @@ pub(super) fn FilterSummary(
                                 }>
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Exact match context"</span>
-                                        <GrayPill
+                                        <Pill
                                             data="Enabled"
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.dimension_match_strategy = None)
@@ -142,7 +142,7 @@ pub(super) fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Name"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=name
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.name = None);
@@ -159,7 +159,7 @@ pub(super) fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Created By"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=created_by
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.created_by = None);
@@ -176,7 +176,7 @@ pub(super) fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Last Modified By"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=last_modified_by
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.last_modified_by = None);

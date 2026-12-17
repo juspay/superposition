@@ -93,7 +93,9 @@ pub struct UpdateRequest {
     pub change_reason: ChangeReason,
 }
 
-#[derive(Debug, Deserialize, Serialize, AsRef, Deref, DerefMut, Into, Clone)]
+#[derive(
+    Debug, Deserialize, Serialize, AsRef, Deref, DerefMut, Into, Clone, PartialEq,
+)]
 #[serde(try_from = "String")]
 pub struct DimensionName(String);
 impl DimensionName {

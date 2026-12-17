@@ -29,7 +29,7 @@ use leptos::*;
 #[cfg(feature = "frontend")]
 use leptos_actix::{LeptosRoutes, generate_route_list};
 #[cfg(feature = "frontend")]
-use service_utils::middlewares::auth_z::is_auth_z_enabled;
+use service_utils::middlewares::auth_z::{authz_capabilities, is_auth_z_enabled};
 use service_utils::{
     helpers::{get_from_env_or_default, get_from_env_unsafe},
     kms,
@@ -164,6 +164,7 @@ async fn main() -> Result<()> {
         service_prefix: service_prefix_str,
         host: get_from_env_or_default("API_HOSTNAME", String::new()),
         auth_z: is_auth_z_enabled(),
+        authz_capabilities: authz_capabilities(),
     };
 
     #[cfg(feature = "frontend")]

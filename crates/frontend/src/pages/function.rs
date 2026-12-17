@@ -8,7 +8,7 @@ use std::ops::Deref;
 
 use chrono::{DateTime, Utc};
 use leptos::*;
-use leptos_router::{A, use_params_map};
+use leptos_router::use_params_map;
 use publish_form::PublishForm;
 use strum::IntoEnumIterator;
 use superposition_types::{
@@ -23,8 +23,10 @@ use crate::components::{
     description::ContentDescription,
     function_form::{FunctionEditor, Mode},
     skeleton::{Skeleton, SkeletonVariant},
+    tabs::{Tab, TabStyle, Tabs},
+    tooltip::{TextTooltip, TooltipPosition},
 };
-use crate::query_updater::{use_signal_from_query, use_update_url_query};
+use crate::query_updater::use_signal_from_query;
 use crate::types::{OrganisationId, Workspace};
 use crate::utils::to_title_case;
 use crate::{api::fetch_function, components::datetime::Datetime};
@@ -142,45 +144,38 @@ pub fn FunctionPage() -> impl IntoView {
                             last_modified_at=function.last_modified_at
                         />
                         <div class="flex justify-between">
-                            <div role="tablist" class="tabs tabs-lifted">
-                                {Stage::iter()
+                            <Tabs
+                                tabs=Stage::iter()
                                     .map(|tab| {
-                                        let get_updated_query = use_update_url_query();
                                         let has_unpublished_changes = Some(
                                             function.draft_code.clone(),
                                         ) != function.published_code.clone();
-                                        view! {
-                                            <A
-                                                href=get_updated_query(&[("tab", Some(tab.to_string()))])
-                                                attr:role="tab"
-                                                class=move || {
-                                                    if page_params_rws.with(|p| p.tab == tab) {
-                                                        "tab tab-active [--tab-border-color:#a651f5] text-center font-bold"
-                                                    } else {
-                                                        "tab text-center font-bold"
-                                                    }
-                                                }
-                                                on:click=move |_| {
-                                                    page_params_rws.update(|p| p.tab = tab);
-                                                    mode_rws.set(Mode::Viewer);
-                                                }
-                                            >
+                                        Tab::new(
+                                            tab,
+                                            view! {
                                                 {to_title_case(&tab.to_string())}
                                                 <Show when=move || {
                                                     tab == Stage::Published && has_unpublished_changes
                                                 }>
-                                                    <div
-                                                        class="ml-1 tooltip tooltip-right before:z-10"
-                                                        data-tip="There are unpublished changes in the draft version"
+                                                    <TextTooltip
+                                                        text="There are unpublished changes in the draft version"
+                                                        position=TooltipPosition::Right
+                                                        class="ml-1 before:z-10"
                                                     >
                                                         <i class="ri-information-2-line text-yellow-400" />
-                                                    </div>
+                                                    </TextTooltip>
                                                 </Show>
-                                            </A>
-                                        }
+                                            },
+                                        )
                                     })
-                                    .collect_view()}
-                            </div>
+                                    .collect()
+                                selected=Signal::derive(move || page_params_rws.with(|p| p.tab))
+                                on_select=move |tab| {
+                                    page_params_rws.update(|p| p.tab = tab);
+                                    mode_rws.set(Mode::Viewer);
+                                }
+                                style=TabStyle::Lifted
+                            />
                             <div class="h-12 flex gap-2">
                                 <div class="flex justify-end join">
                                     <Show when=move || {
