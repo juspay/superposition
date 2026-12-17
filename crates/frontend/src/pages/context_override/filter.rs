@@ -16,7 +16,7 @@ use web_sys::MouseEvent;
 
 use crate::{
     components::{
-        badge::{GrayPill, ListPills},
+        badge::{ListPills, Pill},
         button::Button,
         condition_pills::Condition,
         context_form::ContextForm,
@@ -146,7 +146,7 @@ pub fn ContextFilterSummary(
                     }>
                         <div class="flex gap-2 items-center">
                             <span class="text-xs">"Exact match context"</span>
-                            <GrayPill
+                            <Pill
                                 data="Enabled"
                                 on_delete=move |_: String| {
                                     context_filters_rws
@@ -176,7 +176,7 @@ pub fn ContextFilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Free text"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=plaintext
                                             on_delete=move |_: String| {
                                                 context_filters_rws.update(|f| f.plaintext = None);

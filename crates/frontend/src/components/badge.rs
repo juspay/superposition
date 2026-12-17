@@ -56,18 +56,47 @@ where
     }
 }
 
+#[derive(Clone, Copy, Default)]
+pub enum PillColor {
+    #[default]
+    Gray,
+    Muted,
+    Amber,
+    Blue,
+    Sky,
+    Violet,
+}
+
+impl PillColor {
+    fn class(self) -> &'static str {
+        match self {
+            Self::Gray => "bg-gray-200",
+            Self::Muted => "bg-gray-100 text-gray-500",
+            Self::Amber => "bg-amber-50 text-amber-700",
+            Self::Blue => "bg-blue-50 text-blue-700",
+            Self::Sky => "bg-sky-100 text-sky-800",
+            Self::Violet => "bg-violet-100 text-violet-800",
+        }
+    }
+}
+
 #[component]
-pub fn GrayPill<T: Display + Clone + 'static>(
+pub fn Pill<T: Display + Clone + 'static>(
     #[prop(into)] data: T,
     #[prop(optional_no_strip)] renderer: Option<Callback<T, View>>,
     #[prop(into, default = String::new())] icon_class: String,
     #[prop(default = true)] deletable: bool,
     #[prop(into, default = Callback::new(move |_: T| () ))] on_delete: Callback<T>,
+    #[prop(optional)] color: PillColor,
+    #[prop(into, optional)] title: String,
 ) -> impl IntoView {
     let data_st = StoredValue::new(data);
 
     view! {
-        <div class="badge badge-sm !h-fit py-[1px] bg-gray-200 flex gap-1">
+        <div
+            class=format!("badge badge-sm !h-fit py-[1px] flex gap-1 {}", color.class())
+            title=title
+        >
             {if !icon_class.is_empty() {
                 view! { <i class=icon_class.clone() /> }.into_view()
             } else {
@@ -76,10 +105,14 @@ pub fn GrayPill<T: Display + Clone + 'static>(
             {match renderer {
                 Some(renderer) => renderer.call(data_st.get_value()),
                 None => view! { <span>{data_st.get_value().to_string()}</span> }.into_view(),
-            }} <Show when=move || { deletable }>
+            }}
+            <Show when=move || { deletable }>
                 <i
                     class="ri-close-line cursor-pointer"
-                    on:click=move |_| { on_delete.call(data_st.get_value()) }
+                    on:click=move |ev| {
+                        ev.prevent_default();
+                        on_delete.call(data_st.get_value())
+                    }
                 />
             </Show>
         </div>
@@ -111,7 +144,7 @@ where
                     .enumerate()
                     .map(|(idx, item)| {
                         view! {
-                            <GrayPill
+                            <Pill
                                 data=item
                                 renderer=pill_renderer
                                 on_delete=move |_| on_delete.call(idx)

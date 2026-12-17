@@ -2,24 +2,22 @@ use std::str::FromStr;
 
 use leptos::*;
 use leptos_router::{A, use_location};
+use strum::EnumMessage;
 
 use crate::types::{BreadcrumbSegment, OrganisationId, RouteSegment, Workspace};
 use crate::utils::use_url_base;
 
-const SKIP_SEGMENTS: [RouteSegment; 4] = [
-    RouteSegment::Admin,
-    RouteSegment::Action,
-    RouteSegment::Authz,
-    RouteSegment::OrgAuthz,
-];
+const SKIP_SEGMENTS: [RouteSegment; 2] = [RouteSegment::Admin, RouteSegment::Action];
 
 /// Maps a URL path segment to a human-readable label.
 /// Returns None for segments that should be skipped (like "action").
 fn segment_to_label(segment: &str) -> String {
-    let is_known_segment = RouteSegment::from_str(segment).is_ok();
+    let Ok(known_segment) = RouteSegment::from_str(segment) else {
+        return segment.to_string();
+    };
 
-    if !is_known_segment {
-        segment.to_string()
+    if let Some(message) = known_segment.get_message() {
+        message.to_string()
     } else {
         segment
             .split('-')
