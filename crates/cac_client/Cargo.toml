@@ -9,7 +9,7 @@ build = "build.rs"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-actix-web = { workspace = true }
+actix-web = { workspace = true, features = ["default"] }
 chrono = { workspace = true }
 derive_more = { workspace = true }
 itertools = { workspace = true }

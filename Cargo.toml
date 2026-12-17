@@ -43,7 +43,7 @@ assets-dir = "crates/frontend/assets"
 
 [workspace.dependencies]
 actix-http = "3.3.1"
-actix-web = "4.5.0"
+actix-web = { version = "4.5.0", default-features = false }
 anyhow = "1.0.75"
 async-trait = "0.1.89"
 aws-sdk-kms = { version = "1.129", default-features = false, features = [
