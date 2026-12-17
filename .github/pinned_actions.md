@@ -21,7 +21,7 @@
 | docker/setup-buildx-action | [v3.12.0](https://github.com/docker/setup-buildx-action/releases/tag/v3.12.0) | [8d2750c](https://github.com/docker/setup-buildx-action/commit/8d2750c68a42422c14e847fe6c8ac0403b4cbd6f) |
 | gradle/actions | [v3.5.0](https://github.com/gradle/actions/releases/tag/v3.5.0) | [d9c87d4](https://github.com/gradle/actions/commit/d9c87d481d55275bb5441eef3fe0e46805f9ef70) |
 | haskell-actions/setup | [v2.12.1](https://github.com/haskell-actions/setup/releases/tag/v2.12.1) | [0f8e8c9](https://github.com/haskell-actions/setup/commit/0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d) |
-| jetli/wasm-pack-action | [v0.4.0](https://github.com/jetli/wasm-pack-action/releases/tag/v0.4.0) | [0d096b0](https://github.com/jetli/wasm-pack-action/commit/0d096b08b4e5a7de8c28de67e11e945404e9eefa) |
 | oven-sh/setup-bun | [v2.2.0](https://github.com/oven-sh/setup-bun/releases/tag/v2.2.0) | [0c5077e](https://github.com/oven-sh/setup-bun/commit/0c5077e51419868618aeaa5fe8019c62421857d6) |
+| taiki-e/install-action | [v2.91.3](https://github.com/taiki-e/install-action/releases/tag/v2.91.3) | [501bf35](https://github.com/taiki-e/install-action/commit/501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c) |
 
 Pins reflect tag heads at time of lookup. Tags are mutable, but the SHA stays fixed.
