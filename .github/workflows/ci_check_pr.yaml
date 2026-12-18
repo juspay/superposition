@@ -153,7 +153,7 @@ jobs:
             - name: install node
               uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
               with:
-                  node-version: 26.13.0
+                  node-version: 26.15.1
 
             - name: Install wasm-pack
               uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
@@ -335,7 +335,7 @@ jobs:
             - name: Install Node.js
               uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
               with:
-                  node-version: 26.13.0
+                  node-version: 26.15.1
 
             - name: Set up Python (for Python tests)
               if: matrix.provider == 'py'
