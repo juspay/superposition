@@ -12,7 +12,7 @@ use superposition_types::{
 };
 
 use crate::components::{
-    badge::{GlassyPills, GrayPill, ListPills},
+    badge::{GlassyPills, ListPills, Pill},
     button::{Button, ButtonStyle},
     context_form::ContextForm,
     datetime::{Datetime, DatetimeFormat},
@@ -125,7 +125,7 @@ pub fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"From Date"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=from_date
                                             renderer=Some(
                                                 Callback::new(move |datetime: DateTime<Utc>| {
@@ -148,7 +148,7 @@ pub fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"To Date"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=to_date
                                             renderer=Some(
                                                 Callback::new(move |datetime: DateTime<Utc>| {
@@ -199,7 +199,7 @@ pub fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Username"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=username
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.username = None);

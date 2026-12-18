@@ -322,7 +322,7 @@ pub fn ExperimentGroups() -> impl IntoView {
                 modal_visible=delete_modal_rs
                 with_change_reason=true
                 confirm_delete
-                set_modal_visible=delete_modal_ws
+                on_close=move |_| delete_modal_ws.set(false)
                 header_text="Are you sure you want to delete this member from the group?"
                     .to_string()
             />

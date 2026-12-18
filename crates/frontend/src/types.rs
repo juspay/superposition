@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use superposition_derives::{IsEmpty, QueryParam};
 use superposition_types::{
     Exp, IsEmpty, Overrides,
-    api::dimension::DimensionResponse,
+    api::{authz::AuthzCapabilities, dimension::DimensionResponse},
     custom_query::QueryParam,
     database::models::{
         MetricDefinition, MetricDirection, NonEmptyString,
@@ -57,6 +57,8 @@ pub struct Envs {
     pub service_prefix: &'static str,
     #[serde(default)]
     pub auth_z: bool,
+    #[serde(default)]
+    pub authz_capabilities: AuthzCapabilities,
 }
 
 #[derive(PartialEq, Clone, IsEmpty, QueryParam, Default, Deserialize)]
@@ -343,6 +345,7 @@ impl DropdownOption for NonEmptyString {
     strum_macros::Display,
     strum_macros::EnumString,
     strum_macros::EnumIter,
+    strum_macros::EnumMessage,
 )]
 pub enum RouteSegment {
     #[strum(serialize = "types")]
@@ -385,13 +388,13 @@ pub enum RouteSegment {
     Admin,
     #[strum(serialize = "settings")]
     Settings,
-    #[strum(serialize = "authz")]
+    #[strum(serialize = "authz", message = "Authorization Settings")]
     Authz,
     #[strum(serialize = "organisations")]
     Organisations,
     #[strum(serialize = "action")]
     Action,
-    #[strum(serialize = "org-authz")]
+    #[strum(serialize = "org-authz", message = "Authorization Settings")]
     OrgAuthz,
 }
 

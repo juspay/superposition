@@ -10,54 +10,54 @@ deployment.
 
 ## Core Runtime Settings
 
-| Variable | Example | Notes |
-| --- | --- | --- |
-| `PORT` | `8080` | HTTP listen port. |
-| `APP_ENV` | `PROD`, `DEV`, `TEST`, or `SANDBOX` | Self-hosted deployments should typically use `DEV` or `PROD`. The practical behavior differences for self-hosting are documented below in Secret Loading Modes. |
-| `SERVICE_PREFIX` | empty or `sp` | Set empty for root deployment. A value like `sp` serves the app under `/sp`. |
-| `CAC_HOST` | `https://superposition.example.com` | Public base URL used by generated links and internal callbacks. |
-| `API_HOSTNAME` | `https://superposition.example.com` | Public API host exposed to the UI. |
-| `SUPERPOSITION_VERSION` | `v0.112.0` | Sent in the `X-SERVER-VERSION` response header. |
-| `WORKER_ID` | `1` | Unique ID generator worker. Use a unique value per replica, from `0` to `255`. |
-| `RUST_LOG` | `info,superposition=info` | Logging filter for JSON logs. |
-| `ACTIX_WORKER_COUNT` | `5` | Number of Actix workers. |
-| `ACTIX_KEEP_ALIVE` | `120` | Keep-alive timeout in seconds. |
-| `SUPERPOSITION_TOKEN` | secret value | Internal service token. In `DEV`, `TEST`, and `SANDBOX`, it defaults to `123456` if unset. In `PROD`, provide a KMS ciphertext. |
-| `KMS_PROVIDER` | `AWS`, `GCP`, or `OPENBAO` | Optional, defaults to `AWS`. Selects the backend used to resolve secrets in `PROD`/`SANDBOX`. See Secret Loading Modes below. |
-| `GCP_KMS_KEY_NAME` | `projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>` | Required when `KMS_PROVIDER=GCP`. Full resource name of the symmetric key used to decrypt secrets. |
-| `OPENBAO_ADDR` | `https://openbao.example.com:8200` | Required when `KMS_PROVIDER=OPENBAO`. Address of the OpenBao (or HashiCorp Vault) server. |
-| `OPENBAO_TOKEN` | secret value | Required when `KMS_PROVIDER=OPENBAO`. Auth token for the OpenBao server. |
+| Variable                | Example                                                                    | Notes                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                  | `8080`                                                                     | HTTP listen port.                                                                                                                                               |
+| `APP_ENV`               | `PROD`, `DEV`, `TEST`, or `SANDBOX`                                        | Self-hosted deployments should typically use `DEV` or `PROD`. The practical behavior differences for self-hosting are documented below in Secret Loading Modes. |
+| `SERVICE_PREFIX`        | empty or `sp`                                                              | Set empty for root deployment. A value like `sp` serves the app under `/sp`.                                                                                    |
+| `CAC_HOST`              | `https://superposition.example.com`                                        | Public base URL used by generated links and internal callbacks.                                                                                                 |
+| `API_HOSTNAME`          | `https://superposition.example.com`                                        | Public API host exposed to the UI.                                                                                                                              |
+| `SUPERPOSITION_VERSION` | `v0.112.0`                                                                 | Sent in the `X-SERVER-VERSION` response header.                                                                                                                 |
+| `WORKER_ID`             | `1`                                                                        | Unique ID generator worker. Use a unique value per replica, from `0` to `255`.                                                                                  |
+| `RUST_LOG`              | `info,superposition=info`                                                  | Logging filter for JSON logs.                                                                                                                                   |
+| `ACTIX_WORKER_COUNT`    | `5`                                                                        | Number of Actix workers.                                                                                                                                        |
+| `ACTIX_KEEP_ALIVE`      | `120`                                                                      | Keep-alive timeout in seconds.                                                                                                                                  |
+| `SUPERPOSITION_TOKEN`   | secret value                                                               | Internal service token. In `DEV`, `TEST`, and `SANDBOX`, it defaults to `123456` if unset. In `PROD`, provide a KMS ciphertext.                                 |
+| `KMS_PROVIDER`          | `AWS`, `GCP`, or `OPENBAO`                                                 | Optional, defaults to `AWS`. Selects the backend used to resolve secrets in `PROD`/`SANDBOX`. See Secret Loading Modes below.                                   |
+| `GCP_KMS_KEY_NAME`      | `projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>` | Required when `KMS_PROVIDER=GCP`. Full resource name of the symmetric key used to decrypt secrets.                                                              |
+| `OPENBAO_ADDR`          | `https://openbao.example.com:8200`                                         | Required when `KMS_PROVIDER=OPENBAO`. Address of the OpenBao (or HashiCorp Vault) server.                                                                       |
+| `OPENBAO_TOKEN`         | secret value                                                               | Required when `KMS_PROVIDER=OPENBAO`. Auth token for the OpenBao server.                                                                                        |
 
 ## Database And Cache Settings
 
-| Variable | Example | Notes |
-| --- | --- | --- |
-| `DB_USER` | `superposition` | PostgreSQL user. |
-| `DB_PASSWORD` | secret value | Plain value in `DEV` or `TEST`. In `PROD` and `SANDBOX`, provide a KMS ciphertext. |
-| `DB_HOST` | `postgres:5432` | Host and port without scheme. |
-| `DB_NAME` | `superposition` | PostgreSQL database name. |
-| `MAX_DB_CONNECTION_POOL_SIZE` | `10` | PostgreSQL pool size per app process. |
-| `REDIS_URL` | `redis://redis:6379` | Optional. Leave unset to disable Redis caching. |
-| `REDIS_POOL_SIZE` | `10` | Optional Redis pool size override. |
-| `REDIS_MAX_ATTEMPTS` | `10` | Redis reconnect attempts. |
-| `REDIS_CONN_TIMEOUT` | `1000` | Redis connect timeout in milliseconds. |
+| Variable                      | Example              | Notes                                                                              |
+| ----------------------------- | -------------------- | ---------------------------------------------------------------------------------- |
+| `DB_USER`                     | `superposition`      | PostgreSQL user.                                                                   |
+| `DB_PASSWORD`                 | secret value         | Plain value in `DEV` or `TEST`. In `PROD` and `SANDBOX`, provide a KMS ciphertext. |
+| `DB_HOST`                     | `postgres:5432`      | Host and port without scheme.                                                      |
+| `DB_NAME`                     | `superposition`      | PostgreSQL database name.                                                          |
+| `MAX_DB_CONNECTION_POOL_SIZE` | `10`                 | PostgreSQL pool size per app process.                                              |
+| `REDIS_URL`                   | `redis://redis:6379` | Optional. Leave unset to disable Redis caching.                                    |
+| `REDIS_POOL_SIZE`             | `10`                 | Optional Redis pool size override.                                                 |
+| `REDIS_MAX_ATTEMPTS`          | `10`                 | Redis reconnect attempts.                                                          |
+| `REDIS_CONN_TIMEOUT`          | `1000`               | Redis connect timeout in milliseconds.                                             |
 
 ## Kronos Webhook Delivery
 
 Kronos provides durable, retryable webhook delivery. It runs as an embedded
 library by default; setting `KRONOS_URL` selects service mode.
 
-| Variable | Mode | Notes |
-| --- | --- | --- |
-| `SUPERPOSITION_HOST` | Both | Callback base URL reachable by Kronos. Include `SERVICE_PREFIX` when configured. Falls back to `CAC_HOST`. |
-| `KRONOS_DISPATCH_TOKEN` | Both | Secret used only to authenticate Kronos callbacks. |
- | `KRONOS_ENCRYPTION_KEY` | Library | Stable 64-character hexadecimal key. Generate with `openssl rand -hex 32`. Do not leave this unset in production (the app defaults to 64 `0` characters). |
-| `KRONOS_DB_POOL_SIZE` | Library | Embedded Kronos PostgreSQL pool size per app process. Defaults to `1`. |
-| `KRONOS_TABLE_PREFIX` | Library | Prefix for embedded Kronos tables. Defaults to `kronos_`. |
-| `KRONOS_URL` | Service | Kronos API base URL without `/v1`. Its presence enables service mode. |
-| `KRONOS_API_KEY` | Service | API key accepted by the Kronos service. |
-| `KRONOS_ORG_ID` | Service | Existing Kronos organisation used by Superposition (must already exist in Kronos). Defaults to `superposition`. |
-| `KRONOS_WORKSPACE` | Service | Shared Kronos workspace. Defaults to `superposition`. |
+| Variable                | Mode    | Notes                                                                                                                                                     |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPERPOSITION_HOST`    | Both    | Callback base URL reachable by Kronos. Include `SERVICE_PREFIX` when configured. Falls back to `CAC_HOST`.                                                |
+| `KRONOS_DISPATCH_TOKEN` | Both    | Secret used only to authenticate Kronos callbacks.                                                                                                        |
+| `KRONOS_ENCRYPTION_KEY` | Library | Stable 64-character hexadecimal key. Generate with `openssl rand -hex 32`. Do not leave this unset in production (the app defaults to 64 `0` characters). |
+| `KRONOS_DB_POOL_SIZE`   | Library | Embedded Kronos PostgreSQL pool size per app process. Defaults to `1`.                                                                                    |
+| `KRONOS_TABLE_PREFIX`   | Library | Prefix for embedded Kronos tables. Defaults to `kronos_`.                                                                                                 |
+| `KRONOS_URL`            | Service | Kronos API base URL without `/v1`. Its presence enables service mode.                                                                                     |
+| `KRONOS_API_KEY`        | Service | API key accepted by the Kronos service.                                                                                                                   |
+| `KRONOS_ORG_ID`         | Service | Existing Kronos organisation used by Superposition (must already exist in Kronos). Defaults to `superposition`.                                           |
+| `KRONOS_WORKSPACE`      | Service | Shared Kronos workspace. Defaults to `superposition`.                                                                                                     |
 
 See [Kronos](./kronos.md) for the mode comparison and setup examples.
 
@@ -113,10 +113,10 @@ openssl rand -base64 32
 
 Optional key rotation support:
 
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `MASTER_ENCRYPTION_KEY` | Yes, for secrets | Current base64-encoded 32-byte key. |
-| `PREVIOUS_MASTER_ENCRYPTION_KEY` | No | Used during key rotation fallback. |
+| Variable                         | Required         | Notes                               |
+| -------------------------------- | ---------------- | ----------------------------------- |
+| `MASTER_ENCRYPTION_KEY`          | Yes, for secrets | Current base64-encoded 32-byte key. |
+| `PREVIOUS_MASTER_ENCRYPTION_KEY` | No               | Used during key rotation fallback.  |
 
 See [Secrets](../basic-concepts/safety/secrets.md) for workspace and master key
 rotation behavior.
@@ -216,7 +216,11 @@ CASBIN_DB_NAME=superposition
 CASBIN_DB_POOL_SIZE=3
 CASBIN_POLICY_REFRESH_INTERVAL=20
 ROOT_ADMIN_EMAIL=admin@example.com
+AUTH_Z_DIMENSION_RULES=true
 ```
+
+For how policies, groups, roles, action groups and dimension rules are
+evaluated, see [Authorization](./authorization.md).
 
 Initialize the Casbin policy table once:
 
