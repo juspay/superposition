@@ -236,33 +236,41 @@ createOverrides client orgId = do
 createExperiments :: SDK.SuperpositionClient -> T.Text -> IO ()
 createExperiments client orgId = do
   putStrLn "Creating experiments:"
-  expOut <- expectOk "create experiment" $ CE.createExperiment client $ do
-    CEI.setOrgId orgId
-    CEI.setWorkspaceId workspaceId
-    CEI.setName "testexperiment"
-    CEI.setContext (Map.fromList [("city", "Bangalore")])
-    CEI.setVariants
-      [ expectRight "control variant" $ V.build $ do
-          V.setId' "testexperiment-control"
-          V.setVariantType VT.CONTROL
-          -- Note: Using a different price to distinguish from default
-          V.setOverrides (Map.fromList [("price", Aeson.Number 8000)]),
-        expectRight "experimental variant" $ V.build $ do
-          V.setId' "testexperiment-experimental"
-          V.setVariantType VT.EXPERIMENTAL
-          V.setOverrides (Map.fromList [("price", Aeson.Number 7000)])
-      ]
-    CEI.setDescription "test experimentation"
-    CEI.setChangeReason "a reason"
-  let expId = CEO.id' expOut
-  putStrLn ("  - Created experiment: " ++ T.unpack expId)
-  _ <- expectOk "ramp experiment" $ RE.rampExperiment client $ do
-    REI.setOrgId orgId
-    REI.setWorkspaceId workspaceId
-    REI.setId' expId
-    REI.setChangeReason "ramp the experiment"
-    REI.setTrafficPercentage 50
-  putStrLn "  - Ramped experiment to 50% traffic"
+  createAndRamp "testexperiment" "Bangalore" 50
+  -- Two variants at 10% fill 20 of the group's 100 buckets, and the server
+  -- returns the other 80 as null. The Bangalore experiment test only passes
+  -- if the provider can still decode this group (#1184).
+  createAndRamp "sparseexperiment" "Mumbai" 10
+  where
+    createAndRamp :: T.Text -> T.Text -> Int32 -> IO ()
+    createAndRamp name city traffic = do
+      expOut <- expectOk ("create experiment " ++ T.unpack name) $ CE.createExperiment client $ do
+        CEI.setOrgId orgId
+        CEI.setWorkspaceId workspaceId
+        CEI.setName name
+        CEI.setContext (Map.fromList [("city", Aeson.String city)])
+        CEI.setVariants
+          [ expectRight "control variant" $ V.build $ do
+              V.setId' (name <> "-control")
+              V.setVariantType VT.CONTROL
+              -- Note: Using a different price to distinguish from default
+              V.setOverrides (Map.fromList [("price", Aeson.Number 8000)]),
+            expectRight "experimental variant" $ V.build $ do
+              V.setId' (name <> "-experimental")
+              V.setVariantType VT.EXPERIMENTAL
+              V.setOverrides (Map.fromList [("price", Aeson.Number 7000)])
+          ]
+        CEI.setDescription "test experimentation"
+        CEI.setChangeReason "a reason"
+      let expId = CEO.id' expOut
+      putStrLn ("  - Created experiment: " ++ T.unpack expId)
+      _ <- expectOk ("ramp experiment " ++ T.unpack name) $ RE.rampExperiment client $ do
+        REI.setOrgId orgId
+        REI.setWorkspaceId workspaceId
+        REI.setId' expId
+        REI.setChangeReason "ramp the experiment"
+        REI.setTrafficPercentage traffic
+      putStrLn ("  - Ramped " ++ T.unpack name ++ " to " ++ show traffic ++ "% traffic")
 
 setupWithSDK :: SDK.SuperpositionClient -> T.Text -> IO ()
 setupWithSDK client orgId = do
