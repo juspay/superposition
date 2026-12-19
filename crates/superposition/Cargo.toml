@@ -13,7 +13,7 @@ frontend = ["dep:frontend", "dep:leptos", "dep:leptos_actix", "dep:actix-files"]
 
 [dependencies]
 actix-files = { version = "0.6", optional = true }
-actix-web = { workspace = true }
+actix-web = { workspace = true, features = ["default"] }
 anyhow = { workspace = true }
 chrono = { workspace = true }
 context_aware_config = { path = "../context_aware_config" }

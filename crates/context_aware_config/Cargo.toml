@@ -9,7 +9,7 @@ rust-version.workspace = true
 
 
 [dependencies]
-actix-web = { workspace = true }
+actix-web = { workspace = true, features = ["default"] }
 anyhow = { workspace = true }
 bigdecimal = { workspace = true }
 blake3 = { workspace = true }
