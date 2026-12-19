@@ -54,7 +54,7 @@ pub async fn get(
     let snowflake_generator = Arc::new(Mutex::new(SnowflakeIdGenerator::new(1, 1)));
 
     // Initialize Redis pool only if REDIS_URL is explicitly set (not default)
-    let redis_pool = match std::env::var("REDIS_URL") {
+    let (redis_pool, redis_primary_read_percentage) = match std::env::var("REDIS_URL") {
         Ok(redis_url) if !redis_url.is_empty() => {
             let redis_pool_size = get_from_env_or_default("REDIS_POOL_SIZE", 10);
             let redis_max_attempts = get_from_env_or_default("REDIS_MAX_ATTEMPTS", 10);
@@ -62,6 +62,12 @@ pub async fn get(
                 get_from_env_or_default("REDIS_COMMAND_TIMEOUT", 300); // in ms
             let redis_connection_timeout =
                 get_from_env_or_default("REDIS_CONN_TIMEOUT", 1000); // in ms
+            let primary_read_percentage =
+                get_from_env_or_default("REDIS_PRIMARY_READ_PERCENTAGE", 0_u8);
+            assert!(
+                primary_read_percentage <= 100,
+                "REDIS_PRIMARY_READ_PERCENTAGE must be between 0 and 100"
+            );
             let config = RedisConfig::from_url(&redis_url).unwrap_or_else(|_| {
                 panic!("Failed to create RedisConfig from url {}", redis_url)
             });
@@ -95,11 +101,11 @@ pub async fn get(
                 .await
                 .expect("Failed to connect to Redis");
 
-            Some(redis_pool)
+            (Some(redis_pool), primary_read_percentage)
         }
         _ => {
             log::info!("REDIS_URL not set, Redis caching disabled");
-            None
+            (None, 0)
         }
     };
 
@@ -215,6 +221,7 @@ pub async fn get(
         superposition_token,
         kronos_dispatch_token,
         redis: redis_pool,
+        redis_primary_read_percentage,
         workspace_lock_default_ttl: Duration::from_millis(workspace_lock_default_ttl_ms),
         workspace_lock_batch_ttl: Duration::from_millis(workspace_lock_batch_ttl_ms),
         http_client: reqwest::Client::new(),

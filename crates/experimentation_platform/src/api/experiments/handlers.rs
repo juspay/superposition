@@ -937,6 +937,7 @@ pub async fn get_applicable_variants_helper(
         ),
         &workspace_context.schema_name,
         &app_state.redis,
+        app_state.redis_primary_read_percentage,
         &app_state.db_pool,
         |conn| {
             experiment_groups::experiment_groups
@@ -962,6 +963,7 @@ pub async fn get_applicable_variants_helper(
         ),
         &workspace_context.schema_name,
         &app_state.redis,
+        app_state.redis_primary_read_percentage,
         &app_state.db_pool,
         |conn| {
             let experiments = dsl::experiments
@@ -1090,6 +1092,7 @@ async fn list_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| {
             event_log::event_log
@@ -1133,6 +1136,7 @@ async fn list_handler(
             ),
             &workspace_context.schema_name,
             &state.redis,
+            state.redis_primary_read_percentage,
             &state.db_pool,
             |conn| {
                 list_experiments_db(

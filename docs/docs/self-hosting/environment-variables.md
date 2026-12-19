@@ -41,6 +41,7 @@ deployment.
 | `REDIS_POOL_SIZE` | `10` | Optional Redis pool size override. |
 | `REDIS_MAX_ATTEMPTS` | `10` | Redis reconnect attempts. |
 | `REDIS_CONN_TIMEOUT` | `1000` | Redis connect timeout in milliseconds. |
+| `REDIS_PRIMARY_READ_PERCENTAGE` | `0` | Percentage (`0`–`100`) of Redis GET requests routed to primary nodes. Remaining reads use replicas, with primary fallback when replicas are unavailable. |
 
 ## Kronos Webhook Delivery
 

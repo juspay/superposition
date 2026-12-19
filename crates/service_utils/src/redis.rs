@@ -2,6 +2,7 @@ use fred::{
     prelude::{KeysInterface, RedisClient, RedisPool},
     types::{Expiration, RedisValue},
 };
+use rand::Rng;
 use serde::{Serialize, de::DeserializeOwned};
 use superposition_macros::unexpected_error;
 use superposition_types::{DBConnection, result as superposition};
@@ -31,6 +32,7 @@ pub async fn read_through_cache<T>(
     key: String,
     schema_name: &SchemaName,
     redis_pool: &Option<RedisPool>,
+    primary_read_percentage: u8,
     db_pool: &PgSchemaConnectionPool,
     fallback_fn: impl FnOnce(&mut DBConnection) -> superposition::DieselResult<T>,
 ) -> superposition::Result<T>
@@ -44,7 +46,9 @@ where
 
     let client = pool.next_connected();
 
-    if let Ok(data) = get_data_from_redis(key.clone(), client).await {
+    if let Ok(data) =
+        get_data_from_redis(key.clone(), client, primary_read_percentage).await
+    {
         return Ok(data);
     }
 
@@ -78,24 +82,32 @@ where
 pub async fn get_data_from_redis<T>(
     key_name: String,
     client: &RedisClient,
+    primary_read_percentage: u8,
 ) -> Result<T, String>
 where
     T: DeserializeOwned,
 {
     use fred::interfaces::MetricsInterface;
 
-    log::debug!("Started redis fetch for config");
+    let use_primary = primary_read_percentage < rand::thread_rng().gen_range(0..100);
+    let read_target = if use_primary { "primary" } else { "replica" };
+
+    log::debug!("Started redis fetch for config from {read_target}");
     let data = {
         // this block is so that the client connection is dropped
         // before we move on to parsing the config
-        let data = client
-            .replicas()
-            .get::<String, String>(key_name.clone())
-            .await
-            .map_err(|e| {
-                log::error!("Failed to fetch {key_name} from redis: {}", e);
-                format!("Failed to fetch {key_name} from redis due to: {}", e)
-            })?;
+        let data = if use_primary {
+            client.get::<String, String>(key_name.clone()).await
+        } else {
+            client
+                .replicas()
+                .get::<String, String>(key_name.clone())
+                .await
+        }
+        .map_err(|e| {
+            log::error!("Failed to fetch {key_name} from redis {read_target}: {e}");
+            format!("Failed to fetch {key_name} from redis {read_target} due to: {e}")
+        })?;
         let metrics = client.take_latency_metrics();
         let network_metrics = client.take_network_latency_metrics();
         log::trace!(

@@ -143,6 +143,7 @@ where
                             schema.clone(),
                             &schema_name,
                             &app_state.redis,
+                            app_state.redis_primary_read_percentage,
                             &app_state.db_pool,
                             |db_conn| get_workspace(&schema_name, db_conn),
                         )

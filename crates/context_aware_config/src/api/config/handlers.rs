@@ -511,6 +511,7 @@ async fn get_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| get_max_created_at(conn, &workspace_context.schema_name),
     )
@@ -534,6 +535,7 @@ async fn get_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| {
             generate_config_from_version(
@@ -593,6 +595,7 @@ async fn get_toml_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| get_max_created_at(conn, &workspace_context.schema_name),
     )
@@ -640,6 +643,7 @@ async fn get_json_handler(
         ),
         &workspace_context.schema_name,
         &state.redis,
+        state.redis_primary_read_percentage,
         &state.db_pool,
         |conn| get_max_created_at(conn, &workspace_context.schema_name),
     )
