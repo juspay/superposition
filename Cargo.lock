@@ -9285,6 +9285,7 @@ dependencies = [
 name = "superposition_core"
 version = "0.122.0"
 dependencies = [
+ "ahash",
  "bigdecimal",
  "blake3",
  "cbindgen",

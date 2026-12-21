@@ -7,32 +7,31 @@ use serde_json::{Map, Value};
 
 use crate::{database::models::cac::DimensionType, DimensionInfo};
 
+/// Checks whether every condition dimension matches a value
+/// returned by the supplied lookup function.
 #[inline]
-fn apply_logic(
+pub fn apply_with_lookup<'a>(
     condition: &Map<String, Value>,
-    context: &Map<String, Value>,
-    partial: bool,
+    lookup: impl Fn(&str) -> Option<&'a Value>,
 ) -> bool {
-    condition
-        .iter()
-        .all(|(condition_dimension, condition_value)| {
-            let Some(context_value) = context.get(condition_dimension) else {
-                return partial;
-            };
+    condition.iter().all(|(dimension, expected)| {
+        let Some(actual) = lookup(dimension.as_str()) else {
+            return false;
+        };
 
-            match (condition_dimension.as_str(), context_value) {
-                ("variantIds", Value::Array(values)) => values.contains(condition_value),
-                ("variantIds", _) => false,
-                _ => context_value == condition_value,
-            }
-        })
+        match (dimension.as_str(), actual) {
+            ("variantIds", Value::Array(values)) => values.contains(expected),
+            ("variantIds", _) => false,
+            _ => actual == expected,
+        }
+    })
 }
 
 /// Core context application logic - checks if all dimensions in condition are satisfied by context
 /// Only exact matches are considered valid, except for "variantIds" dimension where containment is checked
 /// Returns true if condition is satisfied by context, false otherwise
 pub fn apply(condition: &Map<String, Value>, context: &Map<String, Value>) -> bool {
-    apply_logic(condition, context, false)
+    apply_with_lookup(condition, |dimension| context.get(dimension))
 }
 
 /// Filtering logic that allows partial matching of context
@@ -283,4 +282,65 @@ pub fn dimensions_to_start_from(
     }
 
     start_dimensions
+}
+
+#[cfg(test)]
+mod lookup_regression_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn lookup_matching_preserves_exact_semantics() {
+        let cases = [
+            (json!({}), json!({}), true),
+            (json!({"country": "IN"}), json!({"country": "IN"}), true),
+            (json!({"country": "IN"}), json!({"country": "US"}), false),
+            (json!({"country": "IN"}), json!({}), false),
+            (json!({"x": null}), json!({"x": null}), true),
+            (json!({"x": null}), json!({}), false),
+            (
+                json!({"variantIds": "A"}),
+                json!({"variantIds": ["A", "B"]}),
+                true,
+            ),
+            (
+                json!({"variantIds": "C"}),
+                json!({"variantIds": ["A", "B"]}),
+                false,
+            ),
+            (
+                json!({"variantIds": "A"}),
+                json!({"variantIds": "A"}),
+                false,
+            ),
+            (json!({"tags": "A"}), json!({"tags": ["A", "B"]}), false),
+            (
+                json!({"tags": ["A", "B"]}),
+                json!({"tags": ["A", "B"]}),
+                true,
+            ),
+            (
+                json!({"country": "IN", "premium": true}),
+                json!({"country": "IN", "premium": false}),
+                false,
+            ),
+        ];
+
+        for (condition, context, expected) in cases {
+            let condition = condition.as_object().unwrap();
+            let context = context.as_object().unwrap();
+
+            let lookup: HashMap<&str, &Value> = context
+                .iter()
+                .map(|(key, value)| (key.as_str(), value))
+                .collect();
+
+            assert_eq!(apply(condition, context), expected);
+
+            assert_eq!(
+                apply_with_lookup(condition, |key| { lookup.get(key).copied() }),
+                expected
+            );
+        }
+    }
 }

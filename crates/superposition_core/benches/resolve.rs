@@ -171,6 +171,11 @@ struct Dataset {
 fn build_dataset(num_contexts: usize) -> Dataset {
     let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15);
 
+    let payload_bytes = std::env::var("BENCH_PAYLOAD_BYTES")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(0);
+
     let default_config: ExtendedMap = DEFAULT_CONFIG_KEYS
         .iter()
         .map(|k| (k.to_string(), json!("default")))
@@ -201,7 +206,21 @@ fn build_dataset(num_contexts: usize) -> Dataset {
         let override_key = format!("o{i}");
         let target = DEFAULT_CONFIG_KEYS[i % DEFAULT_CONFIG_KEYS.len()];
         let mut override_map = Map::new();
-        override_map.insert(target.to_string(), json!(format!("override_{i}")));
+
+        let payload = if payload_bytes == 0 {
+            json!(format!("override_{i}"))
+        } else {
+            json!({
+                "id": i,
+                "settings": {
+                    "enabled": true,
+                    "data": "x".repeat(payload_bytes)
+                }
+            })
+        };
+
+        override_map.insert(target.to_string(), payload);
+
         let override_value = Cac::<Overrides>::try_from(override_map)
             .expect("non-empty override")
             .into_inner();
@@ -245,6 +264,22 @@ fn resolve_optimized_borrowed(
         &config.dimensions,
         query,
         MergeStrategy::MERGE,
+        None,
+        None,
+    )
+}
+
+fn resolve_replace_baseline(
+    config: &Config,
+    query: Map<String, Value>,
+) -> Map<String, Value> {
+    eval(
+        config.default_configs.clone(),
+        &config.contexts,
+        &config.overrides,
+        &config.dimensions,
+        query,
+        MergeStrategy::REPLACE,
         None,
         None,
     )
@@ -334,6 +369,55 @@ fn bench_resolve(c: &mut Criterion) {
             counter.set(counter.get() + 1);
             black_box(resolve_pre_optimization(&ds, q))
         })
+    });
+    group.bench_function("replace_baseline", |b| {
+        let counter = Cell::new(0usize);
+
+        b.iter(|| {
+            let q = &ds.queries[counter.get() % ds.queries.len()];
+
+            counter.set(counter.get() + 1);
+
+            black_box(resolve_replace_baseline(&ds.config, q.clone()))
+        })
+    });
+
+    group.bench_function("replace_owned_isolated", |b| {
+        let counter = Cell::new(0usize);
+
+        b.iter_batched(
+            || {
+                let q = &ds.queries[counter.get() % ds.queries.len()];
+                counter.set(counter.get() + 1);
+                (ds.config.clone(), q.clone())
+            },
+            |(config, query)| {
+                black_box(eval_config(
+                    config,
+                    query,
+                    MergeStrategy::REPLACE,
+                    None,
+                    None,
+                ))
+            },
+            criterion::BatchSize::PerIteration,
+        )
+    });
+
+    group.bench_function("merge_owned_isolated", |b| {
+        let counter = Cell::new(0usize);
+
+        b.iter_batched(
+            || {
+                let q = &ds.queries[counter.get() % ds.queries.len()];
+                counter.set(counter.get() + 1);
+                (ds.config.clone(), q.clone())
+            },
+            |(config, query)| {
+                black_box(eval_config(config, query, MergeStrategy::MERGE, None, None))
+            },
+            criterion::BatchSize::PerIteration,
+        )
     });
 
     group.finish();
