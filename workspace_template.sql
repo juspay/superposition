@@ -208,199 +208,30 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
------------- Parititions for 2025 -----------
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m01 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-01-01') TO ('2025-02-01');
 
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m02 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-02-01') TO ('2025-03-01');
+--- PARTITIONING FOR EVENT LOG TABLE --- 
 
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m03 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-03-01') TO ('2025-04-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m04 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-04-01') TO ('2025-05-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m05 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-05-01') TO ('2025-06-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m06 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-06-01') TO ('2025-07-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m07 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-07-01') TO ('2025-08-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m08 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-08-01') TO ('2025-09-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m09 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-09-01') TO ('2025-10-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m10 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-10-01') TO ('2025-11-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m11 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-11-01') TO ('2025-12-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2025m12 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2025-12-01') TO ('2026-01-01');
-
------------- Parititions for 2026 -----------
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m01 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-01-01') TO ('2026-02-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m02 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-02-01') TO ('2026-03-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m03 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-03-01') TO ('2026-04-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m04 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-04-01') TO ('2026-05-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m05 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-05-01') TO ('2026-06-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m06 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-06-01') TO ('2026-07-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m07 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-07-01') TO ('2026-08-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m08 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-08-01') TO ('2026-09-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m09 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-09-01') TO ('2026-10-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m10 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-10-01') TO ('2026-11-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m11 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-11-01') TO ('2026-12-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2026m12 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2026-12-01') TO ('2027-01-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m01 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-01-01') TO ('2027-02-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m02 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-02-01') TO ('2027-03-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m03 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-03-01') TO ('2027-04-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m04 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-04-01') TO ('2027-05-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m05 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-05-01') TO ('2027-06-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m06 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-06-01') TO ('2027-07-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m07 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-07-01') TO ('2027-08-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m08 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-08-01') TO ('2027-09-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m09 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-09-01') TO ('2027-10-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m10 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-10-01') TO ('2027-11-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m11 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-11-01') TO ('2027-12-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2027m12 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2027-12-01') TO ('2028-01-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m01 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-01-01') TO ('2028-02-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m02 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-02-01') TO ('2028-03-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m03 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-03-01') TO ('2028-04-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m04 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-04-01') TO ('2028-05-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m05 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-05-01') TO ('2028-06-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m06 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-06-01') TO ('2028-07-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m07 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-07-01') TO ('2028-08-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m08 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-08-01') TO ('2028-09-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m09 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-09-01') TO ('2028-10-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m10 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-10-01') TO ('2028-11-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m11 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-11-01') TO ('2028-12-01');
-
-CREATE TABLE IF NOT EXISTS {replaceme}.event_log_y2028m12 PARTITION OF {replaceme}.event_log FOR
-VALUES
-FROM ('2028-12-01') TO ('2029-01-01');
+DO $event_log_partitions$
+DECLARE
+    partition_month DATE;
+BEGIN
+    FOR partition_month IN
+        SELECT month_start::DATE
+        FROM generate_series(
+            DATE '2025-01-01',
+            DATE '2028-12-01',
+            INTERVAL '1 month'
+        ) AS months(month_start)
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS {replaceme}.%I PARTITION OF {replaceme}.event_log FOR VALUES FROM (%L) TO (%L)',
+            'event_log_' || to_char(partition_month, '"y"YYYY"m"MM'),
+            partition_month,
+            (partition_month + INTERVAL '1 month')::DATE
+        );
+    END LOOP;
+END;
+$event_log_partitions$;
 
 -- Your SQL goes here
 -- Name: functions; Type: TABLE; Schema: {replaceme}; Owner: -
