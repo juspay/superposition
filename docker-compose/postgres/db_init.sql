@@ -251,199 +251,28 @@ CREATE INDEX experiment_status_index ON localorg_test.experiments USING btree (s
 --
 CREATE TRIGGER experiments_audit AFTER INSERT OR DELETE OR UPDATE ON localorg_test.experiments FOR EACH ROW EXECUTE FUNCTION localorg_test.event_logger();
 
------------- Parititions for 2025 -----------
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m01 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-01-01') TO ('2025-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m02 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-02-01') TO ('2025-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m03 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-03-01') TO ('2025-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m04 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-04-01') TO ('2025-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m05 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-05-01') TO ('2025-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m06 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-06-01') TO ('2025-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m07 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-07-01') TO ('2025-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m08 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-08-01') TO ('2025-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m09 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-09-01') TO ('2025-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m10 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-10-01') TO ('2025-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m11 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-11-01') TO ('2025-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2025m12 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2025-12-01') TO ('2026-01-01');
-
------------- Parititions for 2026 -----------
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m01 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-01-01') TO ('2026-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m02 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-02-01') TO ('2026-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m03 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-03-01') TO ('2026-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m04 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-04-01') TO ('2026-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m05 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-05-01') TO ('2026-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m06 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-06-01') TO ('2026-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m07 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-07-01') TO ('2026-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m08 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-08-01') TO ('2026-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m09 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-09-01') TO ('2026-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m10 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-10-01') TO ('2026-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m11 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-11-01') TO ('2026-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2026m12 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2026-12-01') TO ('2027-01-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m01 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-01-01') TO ('2027-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m02 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-02-01') TO ('2027-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m03 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-03-01') TO ('2027-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m04 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-04-01') TO ('2027-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m05 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-05-01') TO ('2027-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m06 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-06-01') TO ('2027-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m07 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-07-01') TO ('2027-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m08 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-08-01') TO ('2027-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m09 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-09-01') TO ('2027-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m10 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-10-01') TO ('2027-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m11 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-11-01') TO ('2027-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2027m12 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2027-12-01') TO ('2028-01-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m01 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-01-01') TO ('2028-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m02 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-02-01') TO ('2028-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m03 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-03-01') TO ('2028-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m04 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-04-01') TO ('2028-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m05 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-05-01') TO ('2028-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m06 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-06-01') TO ('2028-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m07 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-07-01') TO ('2028-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m08 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-08-01') TO ('2028-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m09 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-09-01') TO ('2028-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m10 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-10-01') TO ('2028-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m11 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-11-01') TO ('2028-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2028m12 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2028-12-01') TO ('2029-01-01');
+--- PARTITIONING FOR EVENT LOG TABLE ---
+DO $event_log_partitions$
+DECLARE
+    partition_month DATE;
+BEGIN
+    FOR partition_month IN
+        SELECT month_start::DATE
+        FROM generate_series(
+            DATE '2025-01-01',
+            DATE '2028-12-01',
+            INTERVAL '1 month'
+        ) AS months(month_start)
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS localorg_test.%I PARTITION OF localorg_test.event_log FOR VALUES FROM (%L) TO (%L)',
+            'event_log_' || to_char(partition_month, '"y"YYYY"m"MM'),
+            partition_month,
+            (partition_month + INTERVAL '1 month')::DATE
+        );
+    END LOOP;
+END;
+$event_log_partitions$;
 
 -- Your SQL goes here
 -- Name: functions; Type: TABLE; Schema: localorg_test; Owner: -
@@ -625,102 +454,27 @@ VALUES (
 
 -- Create older partitions
 -- 2023-2024
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m01 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-01-01') TO ('2023-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m02 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-02-01') TO ('2023-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m03 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-03-01') TO ('2023-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m04 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-04-01') TO ('2023-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m05 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-05-01') TO ('2023-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m06 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-06-01') TO ('2023-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m07 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-07-01') TO ('2023-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m08 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-08-01') TO ('2023-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m09 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-09-01') TO ('2023-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m10 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-10-01') TO ('2023-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m11 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-11-01') TO ('2023-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2023m12 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2023-12-01') TO ('2024-01-01');
-
--- 2024-2025
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m01 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-01-01') TO ('2024-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m02 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-02-01') TO ('2024-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m03 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-03-01') TO ('2024-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m04 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-04-01') TO ('2024-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m05 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-05-01') TO ('2024-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m06 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-06-01') TO ('2024-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m07 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-07-01') TO ('2024-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m08 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-08-01') TO ('2024-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m09 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-09-01') TO ('2024-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m10 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-10-01') TO ('2024-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m11 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-11-01') TO ('2024-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_test.event_log_y2024m12 PARTITION OF localorg_test.event_log FOR
-VALUES
-FROM ('2024-12-01') TO ('2025-01-01');
+DO $event_log_partitions$
+DECLARE
+    partition_month DATE;
+BEGIN
+    FOR partition_month IN
+        SELECT month_start::DATE
+        FROM generate_series(
+            DATE '2023-01-01',
+            DATE '2024-12-01',
+            INTERVAL '1 month'
+        ) AS months(month_start)
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS localorg_test.%I PARTITION OF localorg_test.event_log FOR VALUES FROM (%L) TO (%L)',
+            'event_log_' || to_char(partition_month, '"y"YYYY"m"MM'),
+            partition_month,
+            (partition_month + INTERVAL '1 month')::DATE
+        );
+    END LOOP;
+END;
+$event_log_partitions$;
 
 -- Insert entry into workspaces table
 INSERT INTO superposition.workspaces (
@@ -936,199 +690,28 @@ CREATE INDEX experiment_status_index ON localorg_dev.experiments USING btree (st
 --
 CREATE TRIGGER experiments_audit AFTER INSERT OR DELETE OR UPDATE ON localorg_dev.experiments FOR EACH ROW EXECUTE FUNCTION localorg_dev.event_logger();
 
------------- Parititions for 2025 -----------
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m01 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-01-01') TO ('2025-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m02 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-02-01') TO ('2025-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m03 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-03-01') TO ('2025-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m04 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-04-01') TO ('2025-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m05 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-05-01') TO ('2025-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m06 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-06-01') TO ('2025-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m07 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-07-01') TO ('2025-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m08 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-08-01') TO ('2025-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m09 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-09-01') TO ('2025-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m10 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-10-01') TO ('2025-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m11 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-11-01') TO ('2025-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2025m12 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2025-12-01') TO ('2026-01-01');
-
------------- Parititions for 2026 -----------
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m01 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-01-01') TO ('2026-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m02 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-02-01') TO ('2026-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m03 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-03-01') TO ('2026-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m04 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-04-01') TO ('2026-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m05 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-05-01') TO ('2026-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m06 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-06-01') TO ('2026-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m07 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-07-01') TO ('2026-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m08 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-08-01') TO ('2026-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m09 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-09-01') TO ('2026-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m10 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-10-01') TO ('2026-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m11 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-11-01') TO ('2026-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2026m12 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2026-12-01') TO ('2027-01-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m01 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-01-01') TO ('2027-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m02 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-02-01') TO ('2027-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m03 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-03-01') TO ('2027-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m04 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-04-01') TO ('2027-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m05 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-05-01') TO ('2027-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m06 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-06-01') TO ('2027-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m07 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-07-01') TO ('2027-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m08 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-08-01') TO ('2027-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m09 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-09-01') TO ('2027-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m10 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-10-01') TO ('2027-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m11 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-11-01') TO ('2027-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2027m12 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2027-12-01') TO ('2028-01-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m01 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-01-01') TO ('2028-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m02 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-02-01') TO ('2028-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m03 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-03-01') TO ('2028-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m04 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-04-01') TO ('2028-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m05 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-05-01') TO ('2028-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m06 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-06-01') TO ('2028-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m07 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-07-01') TO ('2028-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m08 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-08-01') TO ('2028-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m09 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-09-01') TO ('2028-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m10 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-10-01') TO ('2028-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m11 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-11-01') TO ('2028-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2028m12 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2028-12-01') TO ('2029-01-01');
+--- PARTITIONING FOR EVENT LOG TABLE ---
+DO $event_log_partitions$
+DECLARE
+    partition_month DATE;
+BEGIN
+    FOR partition_month IN
+        SELECT month_start::DATE
+        FROM generate_series(
+            DATE '2025-01-01',
+            DATE '2028-12-01',
+            INTERVAL '1 month'
+        ) AS months(month_start)
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS localorg_dev.%I PARTITION OF localorg_dev.event_log FOR VALUES FROM (%L) TO (%L)',
+            'event_log_' || to_char(partition_month, '"y"YYYY"m"MM'),
+            partition_month,
+            (partition_month + INTERVAL '1 month')::DATE
+        );
+    END LOOP;
+END;
+$event_log_partitions$;
 
 -- Your SQL goes here
 -- Name: functions; Type: TABLE; Schema: localorg_dev; Owner: -
@@ -1311,102 +894,27 @@ VALUES (
 
 -- Create older partitions
 -- 2023-2024
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m01 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-01-01') TO ('2023-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m02 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-02-01') TO ('2023-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m03 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-03-01') TO ('2023-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m04 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-04-01') TO ('2023-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m05 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-05-01') TO ('2023-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m06 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-06-01') TO ('2023-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m07 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-07-01') TO ('2023-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m08 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-08-01') TO ('2023-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m09 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-09-01') TO ('2023-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m10 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-10-01') TO ('2023-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m11 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-11-01') TO ('2023-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2023m12 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2023-12-01') TO ('2024-01-01');
-
--- 2024-2025
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m01 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-01-01') TO ('2024-02-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m02 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-02-01') TO ('2024-03-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m03 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-03-01') TO ('2024-04-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m04 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-04-01') TO ('2024-05-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m05 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-05-01') TO ('2024-06-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m06 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-06-01') TO ('2024-07-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m07 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-07-01') TO ('2024-08-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m08 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-08-01') TO ('2024-09-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m09 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-09-01') TO ('2024-10-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m10 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-10-01') TO ('2024-11-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m11 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-11-01') TO ('2024-12-01');
-
-CREATE TABLE IF NOT EXISTS localorg_dev.event_log_y2024m12 PARTITION OF localorg_dev.event_log FOR
-VALUES
-FROM ('2024-12-01') TO ('2025-01-01');
+DO $event_log_partitions$
+DECLARE
+    partition_month DATE;
+BEGIN
+    FOR partition_month IN
+        SELECT month_start::DATE
+        FROM generate_series(
+            DATE '2023-01-01',
+            DATE '2024-12-01',
+            INTERVAL '1 month'
+        ) AS months(month_start)
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS localorg_dev.%I PARTITION OF localorg_dev.event_log FOR VALUES FROM (%L) TO (%L)',
+            'event_log_' || to_char(partition_month, '"y"YYYY"m"MM'),
+            partition_month,
+            (partition_month + INTERVAL '1 month')::DATE
+        );
+    END LOOP;
+END;
+$event_log_partitions$;
 
 -- Insert entry into workspaces table
 INSERT INTO superposition.workspaces (
