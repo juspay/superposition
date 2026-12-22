@@ -634,6 +634,318 @@ diesel::table! {
 }
 
 diesel::table! {
+    event_log_y2027m01 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m02 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m03 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m04 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m05 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m06 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m07 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m08 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m09 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m10 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m11 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2027m12 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m01 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m02 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m03 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m04 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m05 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m06 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m07 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m08 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m09 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m10 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m11 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
+    event_log_y2028m12 (id, timestamp) {
+        id -> Uuid,
+        table_name -> Text,
+        user_name -> Text,
+        timestamp -> Timestamptz,
+        action -> Text,
+        original_data -> Nullable<Json>,
+        new_data -> Nullable<Json>,
+        query -> Text,
+    }
+}
+
+diesel::table! {
     use diesel::sql_types::*;
     use super::sql_types::{ExperimentStatusType, ExperimentType};
 
@@ -826,6 +1138,30 @@ diesel::allow_tables_to_appear_in_same_query!(
     event_log_y2026m10,
     event_log_y2026m11,
     event_log_y2026m12,
+    event_log_y2027m01,
+    event_log_y2027m02,
+    event_log_y2027m03,
+    event_log_y2027m04,
+    event_log_y2027m05,
+    event_log_y2027m06,
+    event_log_y2027m07,
+    event_log_y2027m08,
+    event_log_y2027m09,
+    event_log_y2027m10,
+    event_log_y2027m11,
+    event_log_y2027m12,
+    event_log_y2028m01,
+    event_log_y2028m02,
+    event_log_y2028m03,
+    event_log_y2028m04,
+    event_log_y2028m05,
+    event_log_y2028m06,
+    event_log_y2028m07,
+    event_log_y2028m08,
+    event_log_y2028m09,
+    event_log_y2028m10,
+    event_log_y2028m11,
+    event_log_y2028m12,
     experiments,
     experiment_groups,
     functions,
