@@ -56,6 +56,11 @@ pub mod casbin {
         }
     }
 
+    fn required(value: String, field: &str) -> Result<NonEmptyString, String> {
+        NonEmptyString::try_from(value.trim().to_string())
+            .map_err(|_| format!("{field} is required"))
+    }
+
     fn casbin_url_and_headers(
         endpoint: &str,
         scope: AuthzScope,
@@ -81,11 +86,13 @@ pub mod casbin {
     }
 
     pub mod policy {
-        use superposition_types::api::authz::casbin::PolicyRequest;
+        use superposition_types::api::authz::casbin::{
+            Policy, PolicyDimension, PolicyObject, PolicyRequest,
+        };
 
         use super::*;
 
-        pub async fn list(scope: AuthzScope) -> Result<Vec<Vec<String>>, String> {
+        pub async fn list(scope: AuthzScope) -> Result<Vec<Policy>, String> {
             let (url, headers) = casbin_url_and_headers("policy", scope)?;
 
             let response =
@@ -94,9 +101,20 @@ pub mod casbin {
         }
 
         pub async fn add(
-            payload: PolicyRequest,
+            sub: String,
+            obj: PolicyObject,
+            act: String,
+            attr: String,
+            dimension: PolicyDimension,
             scope: AuthzScope,
         ) -> Result<ActionResponse, String> {
+            let payload = PolicyRequest {
+                sub: required(sub, "Who")?,
+                obj,
+                act: required(act, "Action")?,
+                attr: NonEmptyString::try_from(attr.trim().to_string()).ok(),
+                dimension,
+            };
             let (url, headers) = casbin_url_and_headers("policy", scope)?;
 
             let response =
@@ -105,9 +123,10 @@ pub mod casbin {
         }
 
         pub async fn delete(
-            payload: PolicyRequest,
+            policy: Policy,
             scope: AuthzScope,
         ) -> Result<ActionResponse, String> {
+            let payload = PolicyRequest::try_from(policy)?;
             let (url, headers) = casbin_url_and_headers("policy", scope)?;
 
             let response =
@@ -117,11 +136,11 @@ pub mod casbin {
     }
 
     pub mod role {
-        use superposition_types::api::authz::casbin::GroupingPolicyRequest;
+        use superposition_types::api::authz::casbin::{GroupingPolicyRequest, Link};
 
         use super::*;
 
-        pub async fn list(scope: AuthzScope) -> Result<Vec<Vec<String>>, String> {
+        pub async fn list(scope: AuthzScope) -> Result<Vec<Link>, String> {
             let (url, headers) = casbin_url_and_headers("roles", scope)?;
 
             let response =
@@ -130,9 +149,14 @@ pub mod casbin {
         }
 
         pub async fn add(
-            payload: GroupingPolicyRequest,
+            user: String,
+            role: String,
             scope: AuthzScope,
         ) -> Result<ActionResponse, String> {
+            let payload = GroupingPolicyRequest {
+                user: required(user, "Who")?,
+                role: required(role, "Role")?,
+            };
             let (url, headers) = casbin_url_and_headers("roles", scope)?;
 
             let response =
@@ -141,9 +165,10 @@ pub mod casbin {
         }
 
         pub async fn delete(
-            payload: GroupingPolicyRequest,
+            link: Link,
             scope: AuthzScope,
         ) -> Result<ActionResponse, String> {
+            let payload = GroupingPolicyRequest::try_from(link)?;
             let (url, headers) = casbin_url_and_headers("roles", scope)?;
 
             let response =
@@ -152,64 +177,18 @@ pub mod casbin {
         }
     }
 
-    pub mod action_group {
-        use superposition_types::api::authz::casbin::ActionGroupPolicyRequest;
+    pub mod collective {
+        use superposition_types::{
+            api::authz::casbin::{
+                Collective, CollectiveCreateQuery, CollectiveKind, CollectiveRequest,
+            },
+            custom_query::QueryParam,
+        };
 
         use super::*;
 
-        pub async fn list_domain(scope: AuthzScope) -> Result<Vec<Vec<String>>, String> {
-            if matches!(scope, AuthzScope::Admin) {
-                return Err(
-                    "domain action groups are only available for org/workspace scopes"
-                        .to_string(),
-                );
-            }
-            let (url, headers) = casbin_url_and_headers("domain-action-groups", scope)?;
-
-            let response =
-                request(url, reqwest::Method::GET, None::<()>, headers).await?;
-            parse_json_response(response).await
-        }
-
-        pub async fn add_domain(
-            payload: ActionGroupPolicyRequest,
-            scope: AuthzScope,
-        ) -> Result<ActionResponse, String> {
-            if matches!(scope, AuthzScope::Admin) {
-                return Err(
-                    "domain action groups are only available for org/workspace scopes"
-                        .to_string(),
-                );
-            }
-            let (url, headers) = casbin_url_and_headers("domain-action-groups", scope)?;
-
-            let response =
-                request(url, reqwest::Method::POST, Some(payload), headers).await?;
-            parse_json_response(response).await
-        }
-
-        pub async fn delete_domain(
-            payload: ActionGroupPolicyRequest,
-            scope: AuthzScope,
-        ) -> Result<ActionResponse, String> {
-            if matches!(scope, AuthzScope::Admin) {
-                return Err(
-                    "domain action groups are only available for org/workspace scopes"
-                        .to_string(),
-                );
-            }
-            let (url, headers) = casbin_url_and_headers("domain-action-groups", scope)?;
-
-            let response =
-                request(url, reqwest::Method::DELETE, Some(payload), headers).await?;
-            parse_json_response(response).await
-        }
-
-        pub async fn list() -> Result<Vec<Vec<String>>, String> {
-            let host = use_host_server();
-
-            let url = format!("{host}/authz/admin/casbin/action-groups");
-            let headers = construct_request_headers(&[])?;
+        pub async fn list(scope: AuthzScope) -> Result<Vec<Collective>, String> {
+            let (url, headers) = casbin_url_and_headers("collectives", scope)?;
 
             let response =
                 request(url, reqwest::Method::GET, None::<()>, headers).await?;
@@ -217,12 +196,20 @@ pub mod casbin {
         }
 
         pub async fn add(
-            payload: ActionGroupPolicyRequest,
+            name: String,
+            kind: CollectiveKind,
+            adopt: bool,
+            scope: AuthzScope,
         ) -> Result<ActionResponse, String> {
-            let host = use_host_server();
-
-            let url = format!("{host}/authz/admin/casbin/action-groups");
-            let headers = construct_request_headers(&[])?;
+            let payload = CollectiveRequest {
+                name: required(name, "Name")?,
+                kind,
+            };
+            let query = CollectiveCreateQuery { adopt };
+            let (url, headers) = casbin_url_and_headers(
+                &format!("collectives?{}", query.to_query_param()),
+                scope,
+            )?;
 
             let response =
                 request(url, reqwest::Method::POST, Some(payload), headers).await?;
@@ -230,12 +217,79 @@ pub mod casbin {
         }
 
         pub async fn delete(
-            payload: ActionGroupPolicyRequest,
+            name: String,
+            kind: CollectiveKind,
+            scope: AuthzScope,
         ) -> Result<ActionResponse, String> {
-            let host = use_host_server();
+            let payload = CollectiveRequest {
+                name: required(name, "Name")?,
+                kind,
+            };
+            let (url, headers) = casbin_url_and_headers("collectives", scope)?;
 
-            let url = format!("{host}/authz/admin/casbin/action-groups");
-            let headers = construct_request_headers(&[])?;
+            let response =
+                request(url, reqwest::Method::DELETE, Some(payload), headers).await?;
+            parse_json_response(response).await
+        }
+    }
+
+    pub mod action_group {
+        use superposition_types::api::authz::casbin::{
+            ActionGroupMember, ActionGroupPolicyRequest,
+        };
+
+        use super::*;
+
+        /// Admin scope uses the global action groups; other scopes use their domain's.
+        fn url_and_headers(scope: AuthzScope) -> Result<(String, HeaderMap), String> {
+            match scope {
+                AuthzScope::Admin => casbin_url_and_headers("action-groups", scope),
+                scope => casbin_url_and_headers("domain-action-groups", scope),
+            }
+        }
+
+        fn payload(
+            resource: Resource,
+            action: String,
+            action_group: String,
+        ) -> Result<ActionGroupPolicyRequest, String> {
+            Ok(ActionGroupPolicyRequest {
+                resource,
+                action: required(action, "Action")?,
+                action_group: required(action_group, "Group")?,
+            })
+        }
+
+        pub async fn list(scope: AuthzScope) -> Result<Vec<ActionGroupMember>, String> {
+            let (url, headers) = url_and_headers(scope)?;
+
+            let response =
+                request(url, reqwest::Method::GET, None::<()>, headers).await?;
+            parse_json_response(response).await
+        }
+
+        pub async fn add(
+            resource: Resource,
+            action: String,
+            action_group: String,
+            scope: AuthzScope,
+        ) -> Result<ActionResponse, String> {
+            let payload = payload(resource, action, action_group)?;
+            let (url, headers) = url_and_headers(scope)?;
+
+            let response =
+                request(url, reqwest::Method::POST, Some(payload), headers).await?;
+            parse_json_response(response).await
+        }
+
+        pub async fn delete(
+            resource: Resource,
+            action: String,
+            action_group: String,
+            scope: AuthzScope,
+        ) -> Result<ActionResponse, String> {
+            let payload = payload(resource, action, action_group)?;
+            let (url, headers) = url_and_headers(scope)?;
 
             let response =
                 request(url, reqwest::Method::DELETE, Some(payload), headers).await?;

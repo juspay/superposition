@@ -28,7 +28,7 @@ use service_utils::{
         WebhookData, construct_request_headers, execute_webhook_call,
         fetch_dimensions_info_map, generate_snowflake_id, is_not_modified, request,
     },
-    middlewares::auth_z::{Action as AuthZAction, AuthZ},
+    middlewares::auth_z::{Action as AuthZAction, AuthZ, ConditionScoped},
     redis::{
         EXPERIMENT_GROUPS_LIST_KEY_SUFFIX, EXPERIMENTS_LAST_MODIFIED_KEY_SUFFIX,
         EXPERIMENTS_LIST_KEY_SUFFIX, read_through_cache,
@@ -89,7 +89,7 @@ use crate::api::{
     },
     experiments::{
         helpers::{
-            get_control_overrides_from_exp_id, put_experiments_in_redis,
+            get_context_and_control_overrides_from_exp_id, put_experiments_in_redis,
             validate_change_reason_with_function, validate_control_overrides,
             validate_delete_experiment_variants, validate_metric_selection,
         },
@@ -110,7 +110,7 @@ use super::{
     },
 };
 
-declare_resource!(Experiment);
+declare_resource!(Experiment, condition_scoped);
 
 pub fn endpoints(scope: Scope) -> Scope {
     scope
@@ -137,6 +137,7 @@ fn add_config_version_to_header(
 
 async fn create_authorized(
     auth_z: AuthZ<AuthZActionCreate>,
+    condition: &Condition,
     variants: &[Variant],
 ) -> superposition::Result<()> {
     let control_keys = variants
@@ -144,7 +145,7 @@ async fn create_authorized(
         .filter(|v| v.variant_type == VariantType::CONTROL)
         .flat_map(|v| v.overrides.keys())
         .collect::<Vec<_>>();
-    auth_z.authorized(&control_keys).await
+    auth_z.authorized(&control_keys, condition).await
 }
 
 #[authorized]
@@ -159,7 +160,7 @@ async fn create_handler(
 ) -> superposition::Result<HttpResponse> {
     use superposition_types::database::schema::experiments::dsl;
     let req = req.into_inner();
-    create_authorized(_auth_z, &req.variants).await?;
+    create_authorized(_auth_z, &req.context, &req.variants).await?;
 
     let DbConnection(mut conn) = db_conn;
 
@@ -447,16 +448,17 @@ async fn create_handler(
     Ok(http_resp.json(response))
 }
 
-async fn action_authorized<A: AuthZAction>(
+async fn action_authorized<A: AuthZAction<Scope = ConditionScoped>>(
     auth_z: AuthZ<A>,
     exp_id: &i64,
     schema_name: &SchemaName,
     conn: &mut DBConnection,
 ) -> superposition::Result<()> {
-    let overrides = get_control_overrides_from_exp_id(exp_id, schema_name, conn)?;
+    let (condition, overrides) =
+        get_context_and_control_overrides_from_exp_id(exp_id, schema_name, conn)?;
 
     auth_z
-        .authorized(&overrides.keys().collect::<Vec<_>>())
+        .authorized(&overrides.keys().collect::<Vec<_>>(), &condition)
         .await
 }
 
@@ -1349,6 +1351,7 @@ async fn get_handler(
         &mut conn,
         &workspace_context.schema_name,
     )?;
+    _auth_z.authorized(&[], &response.context).await?;
     Ok(Json(ExperimentResponse::from(response)))
 }
 

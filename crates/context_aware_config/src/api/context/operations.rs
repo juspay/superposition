@@ -13,7 +13,7 @@ use service_utils::service::types::{SchemaName, WorkspaceContext};
 use superposition_core::helpers::{calculate_context_weight, hash};
 use superposition_macros::{db_error, not_found, unexpected_error};
 use superposition_types::{
-    DBConnection, DimensionInfo, Overrides, User,
+    Condition, DBConnection, DimensionInfo, Overrides, User,
     api::{
         context::{Identifier, MoveRequest, UpdateRequest},
         webhook::Action,
@@ -82,25 +82,25 @@ pub fn upsert(
     }
 }
 
-pub fn get_overrides_from_ctx_id(
+pub fn get_condition_and_overrides_from_ctx_id(
     ctx_id: &str,
     schema_name: &SchemaName,
     conn: &mut PooledConnection<ConnectionManager<PgConnection>>,
-) -> result::Result<Overrides> {
-    let overrides = dsl::contexts
+) -> result::Result<(Condition, Overrides)> {
+    let row = dsl::contexts
         .filter(dsl::id.eq(ctx_id))
         .schema_name(schema_name)
-        .select(dsl::override_)
-        .first::<Overrides>(conn)?;
+        .select((dsl::value, dsl::override_))
+        .first::<(Condition, Overrides)>(conn)?;
 
-    Ok(overrides)
+    Ok(row)
 }
 
-pub fn get_overrides_from_identifier(
+pub fn get_condition_and_overrides_from_identifier(
     identifier: &Identifier,
     schema_name: &SchemaName,
     conn: &mut PooledConnection<ConnectionManager<PgConnection>>,
-) -> result::Result<Overrides> {
+) -> result::Result<(Condition, Overrides)> {
     let context_id = match identifier {
         Identifier::Context(context) => {
             &hash(&Value::Object((**context.deref()).clone()))
@@ -108,7 +108,7 @@ pub fn get_overrides_from_identifier(
         Identifier::Id(id) => id,
     };
 
-    get_overrides_from_ctx_id(context_id, schema_name, conn)
+    get_condition_and_overrides_from_ctx_id(context_id, schema_name, conn)
 }
 
 pub fn update(

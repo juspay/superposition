@@ -16,6 +16,7 @@ use web_sys::{HtmlButtonElement, HtmlSpanElement, MouseEvent};
 
 use crate::components::condition_pills::Condition as ConditionComponent;
 use crate::components::skeleton::{Skeleton, SkeletonVariant};
+use crate::components::tabs::{Tab, TabStyle, Tabs};
 use crate::logic::Conditions;
 use crate::providers::condition_collapse_provider::ConditionCollapseProvider;
 use crate::types::{OrganisationId, Workspace};
@@ -377,62 +378,30 @@ pub fn Home() -> impl IntoView {
 
                 </Suspense>
             </div>
-            <div role="tablist" class="tabs m-6 w-30 self-start tabs-lifted tabs-md">
-                <a
-                    role="tab"
-                    id="all_configs_tab"
-                    class=move || match selected_tab_rs.get() {
-                        ResolveTab::AllConfig => {
-                            "tab tab-active [--tab-border-color:#a651f5] text-center"
-                        }
-                        _ => "tab",
-                    }
-
-                    on:click=move |_| {
-                        selected_tab_ws.set(ResolveTab::AllConfig);
-                        set_timeout(
-                            || {
-                                if let Some(btn) = get_element_by_id::<
-                                    HtmlButtonElement,
-                                >("resolve_btn") {
-                                    btn.click()
-                                }
-                            },
-                            Duration::new(1, 0),
-                        );
-                    }
-                >
-
-                    All Contexts
-                </a>
-                <a
-                    role="tab"
-                    id="resolved_config_tab"
-                    class=move || match selected_tab_rs.get() {
-                        ResolveTab::ResolvedConfig => {
-                            "tab tab-active [--tab-border-color:orange] text-center"
-                        }
-                        _ => "tab",
-                    }
-
-                    on:click=move |_| {
-                        selected_tab_ws.set(ResolveTab::ResolvedConfig);
-                        set_timeout(
-                            || {
-                                if let Some(btn) = get_element_by_id::<
-                                    HtmlButtonElement,
-                                >("resolve_btn") {
-                                    btn.click()
-                                }
-                            },
-                            Duration::new(1, 0),
-                        );
-                    }
-                >
-
-                    Resolved Configuration
-                </a>
-            </div>
+            <Tabs
+                tabs=vec![
+                    Tab::new(ResolveTab::AllConfig, "All Contexts"),
+                    Tab::new(ResolveTab::ResolvedConfig, "Resolved Configuration")
+                        .accent("[--tab-border-color:orange]"),
+                ]
+                selected=selected_tab_rs
+                on_select=move |tab| {
+                    selected_tab_ws.set(tab);
+                    set_timeout(
+                        || {
+                            if let Some(btn) = get_element_by_id::<
+                                HtmlButtonElement,
+                            >("resolve_btn") {
+                                btn.click()
+                            }
+                        },
+                        Duration::new(1, 0),
+                    );
+                }
+                param=None
+                style=TabStyle::Lifted
+                class="m-6 w-30 self-start tabs-md"
+            />
             {move || {
                 selected_tab_rs
                     .with(|tab| {

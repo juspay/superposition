@@ -17,29 +17,38 @@ use casbin::CasbinPolicyEngine;
 use derive_more::Deref;
 use futures_util::future::LocalBoxFuture;
 use no_auth::NoAuth;
+use serde_json::{Map, Value};
 use superposition_macros::{forbidden, unexpected_error};
 use superposition_types::{
-    DispatchUser, InternalUser, Resource, User, result as superposition,
+    DispatchUser, InternalUser, Resource, User, api::authz::AuthzCapabilities,
+    result as superposition,
 };
 
 use crate::{
-    helpers::get_from_env_unsafe, kms::SecretProviderClient, service::types::AppEnv,
+    helpers::{get_from_env_or_default, get_from_env_unsafe},
+    kms::SecretProviderClient,
+    service::types::AppEnv,
 };
 
+pub struct Unscoped;
+
+pub struct ConditionScoped;
+
 pub trait Action: Send + Sync + 'static {
+    type Scope: Send + Sync + 'static;
     fn get() -> String;
     fn resource() -> Resource;
 }
 
-pub struct AuthZ<A: Action> {
-    action: std::marker::PhantomData<A>,
+pub struct AuthZ<A: Action, S = <A as Action>::Scope> {
+    action: std::marker::PhantomData<(A, S)>,
     authz_handler: AuthZHandler,
     domain: AuthZDomain,
     user: User,
     internal_user: bool,
 }
 
-impl<A: Action> AuthZ<A> {
+impl<A: Action, S> AuthZ<A, S> {
     fn new(
         authz_handler: AuthZHandler,
         domain: AuthZDomain,
@@ -55,36 +64,62 @@ impl<A: Action> AuthZ<A> {
         }
     }
 
-    pub async fn action_authorized(
+    async fn check(
         &self,
         action: &str,
         attributes: &[&String],
+        condition: Option<&Map<String, Value>>,
     ) -> superposition::Result<()> {
         if self.internal_user {
             return Ok(());
         }
 
-        let resp = self
-            .authz_handler
+        self.authz_handler
             .0
-            .is_allowed(
+            .authorize(
                 &self.domain,
                 &self.user,
                 &A::resource(),
                 action,
                 Some(attributes),
+                condition,
             )
-            .await
-            .map_err(|e| unexpected_error!("Error checking authorization: {}", e))?;
-
-        if !resp {
-            return Err(forbidden!("You are not authorized to perform this action."));
-        }
+            .await?;
         Ok(())
+    }
+}
+
+impl<A: Action> AuthZ<A, Unscoped> {
+    pub async fn action_authorized(
+        &self,
+        action: &str,
+        attributes: &[&String],
+    ) -> superposition::Result<()> {
+        self.check(action, attributes, None).await
     }
 
     pub async fn authorized(&self, attributes: &[&String]) -> superposition::Result<()> {
         self.action_authorized(&A::get(), attributes).await
+    }
+}
+
+impl<A: Action> AuthZ<A, ConditionScoped> {
+    pub async fn action_authorized(
+        &self,
+        action: &str,
+        attributes: &[&String],
+        condition: &Map<String, Value>,
+    ) -> superposition::Result<()> {
+        self.check(action, attributes, Some(condition)).await
+    }
+
+    pub async fn authorized(
+        &self,
+        attributes: &[&String],
+        condition: &Map<String, Value>,
+    ) -> superposition::Result<()> {
+        self.action_authorized(&A::get(), attributes, condition)
+            .await
     }
 }
 
@@ -134,16 +169,10 @@ impl<A: Action> FromRequest for AuthZ<A> {
         }
 
         Box::pin(async move {
-            let is_allowed = auth_z_handler
-                .is_allowed(&domain, &user, &A::resource(), &A::get(), None)
-                .await
-                .map_err(|e| unexpected_error!("Error checking authorization: {}", e))?;
-
-            if is_allowed {
-                Ok(AuthZ::new(auth_z_handler, domain, user, false))
-            } else {
-                Err(forbidden!("You are not authorized to perform this action."))
-            }
+            auth_z_handler
+                .authorize(&domain, &user, &A::resource(), &A::get(), None, None)
+                .await?;
+            Ok(AuthZ::new(auth_z_handler, domain, user, false))
         })
     }
 }
@@ -179,6 +208,15 @@ fn get_auth_z_provider() -> String {
 
 pub fn is_auth_z_enabled() -> bool {
     get_auth_z_provider().as_str() != "DISABLED"
+}
+
+pub fn authz_capabilities() -> AuthzCapabilities {
+    match get_auth_z_provider().as_str() {
+        "CASBIN" => AuthzCapabilities {
+            dimension_rules: get_from_env_or_default("AUTH_Z_DIMENSION_RULES", true),
+        },
+        _ => AuthzCapabilities::default(),
+    }
 }
 
 impl AuthZHandler {

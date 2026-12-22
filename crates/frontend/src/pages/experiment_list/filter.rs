@@ -16,7 +16,7 @@ use web_sys::MouseEvent;
 
 use crate::{
     components::{
-        badge::{GlassyPills, GrayPill, ListPills},
+        badge::{GlassyPills, ListPills, Pill},
         button::{Button, ButtonStyle},
         condition_pills::Condition,
         context_form::ContextForm,
@@ -100,7 +100,7 @@ pub(super) fn FilterSummary(
                             view! {
                                 <div class="flex gap-2 items-center">
                                     <span class="text-xs">"Global Experiments Only"</span>
-                                    <GrayPill
+                                    <Pill
                                         data="Enabled"
                                         on_delete=move |_: String| {
                                             filters_rws.update(|f| f.global_experiments_only = None)
@@ -140,7 +140,7 @@ pub(super) fn FilterSummary(
                                 }>
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Exact match context"</span>
-                                        <GrayPill
+                                        <Pill
                                             data="Enabled"
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.dimension_match_strategy = None)
@@ -172,7 +172,7 @@ pub(super) fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Last Modified From"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=from_date
                                             renderer=Some(
                                                 Callback::new(move |datetime: DateTime<Utc>| {
@@ -195,7 +195,7 @@ pub(super) fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Last Modified To"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=to_date
                                             renderer=Some(
                                                 Callback::new(move |datetime: DateTime<Utc>| {
@@ -232,7 +232,7 @@ pub(super) fn FilterSummary(
                                 view! {
                                     <div class="flex gap-2 items-center">
                                         <span class="text-xs">"Name"</span>
-                                        <GrayPill
+                                        <Pill
                                             data=experiment_name
                                             on_delete=move |_: String| {
                                                 filters_rws.update(|f| f.experiment_name = None);

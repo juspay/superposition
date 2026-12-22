@@ -2,7 +2,10 @@ use leptos::*;
 use leptos_router::A;
 use web_sys::MouseEvent;
 
-use crate::providers::csr_provider::use_client_side_ready;
+use crate::{
+    components::tooltip::{TextTooltip, TooltipPosition},
+    providers::csr_provider::use_client_side_ready,
+};
 
 pub enum ButtonStyle {
     Fill,
@@ -98,5 +101,33 @@ pub fn ButtonAnchor(
             </A>
         }
         .into_view()
+    }
+}
+
+/// Ghost button showing only an icon, with an optional tooltip saying what it does.
+#[component]
+pub fn IconButton(
+    #[prop(into)] icon_class: String,
+    #[prop(into)] on_click: Callback<MouseEvent>,
+    #[prop(into, optional)] tooltip: Option<String>,
+    #[prop(default = TooltipPosition::Top)] tooltip_position: TooltipPosition,
+) -> impl IntoView {
+    let button = view! {
+        <button
+            class="btn btn-ghost btn-sm"
+            aria-label=tooltip.clone()
+            on:click=move |ev| on_click.call(ev)
+        >
+            <i class=icon_class />
+        </button>
+    };
+    match tooltip {
+        Some(text) => view! {
+            <TextTooltip text position=tooltip_position>
+                {button}
+            </TextTooltip>
+        }
+        .into_view(),
+        None => button.into_view(),
     }
 }

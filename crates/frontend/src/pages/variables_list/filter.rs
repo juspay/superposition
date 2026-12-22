@@ -7,7 +7,7 @@ use superposition_types::{
 use web_sys::MouseEvent;
 
 use crate::components::{
-    badge::GrayPill,
+    badge::Pill,
     button::{Button, ButtonStyle},
     drawer::{Drawer, DrawerBtn, close_drawer},
     form::label::Label,
@@ -80,7 +80,7 @@ pub fn FilterSummary(filters_rws: RwSignal<VariableFilters>) -> impl IntoView {
                                         view! {
                                             <div class="flex gap-2 items-center">
                                                 <span class="text-xs">"Name"</span>
-                                                <GrayPill
+                                                <Pill
                                                     data=name
                                                     on_delete=move |_: String| {
                                                         filters_rws
@@ -106,7 +106,7 @@ pub fn FilterSummary(filters_rws: RwSignal<VariableFilters>) -> impl IntoView {
                                         view! {
                                             <div class="flex gap-2 items-center">
                                                 <span class="text-xs">"Created By"</span>
-                                                <GrayPill
+                                                <Pill
                                                     data=created_by
                                                     on_delete=move |_: String| {
                                                         filters_rws
@@ -134,7 +134,7 @@ pub fn FilterSummary(filters_rws: RwSignal<VariableFilters>) -> impl IntoView {
                                         view! {
                                             <div class="flex gap-2 items-center">
                                                 <span class="text-xs">"Modified By"</span>
-                                                <GrayPill
+                                                <Pill
                                                     data=last_modified_by
                                                     on_delete=move |_: String| {
                                                         filters_rws
