@@ -5,8 +5,10 @@ use superposition_types::{
     custom_query::{CustomQuery, PaginationParams, Query},
     database::models::{Metrics, WorkspaceStatus},
 };
+use web_sys::MouseEvent;
 
 use crate::components::{
+    button::Button,
     datetime::DatetimeStr,
     drawer::{Drawer, DrawerBtn, close_drawer, open_drawer},
     key_rotation_modal::WorkspaceKeyRotationModal,
@@ -20,6 +22,7 @@ use crate::components::{
         },
     },
     workspace_form::{WorkspaceForm, types::RowData},
+    workspace_migrate_modal::{MigrationTarget, WorkspaceMigrateModal},
 };
 use crate::query_updater::use_signal_from_query;
 use crate::types::OrganisationId;
@@ -46,6 +49,7 @@ pub fn Workspace() -> impl IntoView {
     );
     let selected_workspace = create_rw_signal::<Option<RowData>>(None);
     let key_rotation_workspace_rws = RwSignal::new(None);
+    let migration_target_rws = RwSignal::new(None::<MigrationTarget>);
 
     let handle_page_change = Callback::new(move |page: i64| {
         pagination_params_rws.update(|f| f.page = Some(page));
@@ -100,6 +104,7 @@ pub fn Workspace() -> impl IntoView {
                 .unwrap_or_default();
 
             let workspace_name_clone = workspace_name.clone();
+            let workspace_name_for_migrate = workspace_name.clone();
 
             let edit_click_handler = move |_| {
                 let row_data = RowData {
@@ -128,6 +133,12 @@ pub fn Workspace() -> impl IntoView {
                 key_rotation_workspace_rws.set(Some(workspace_name_clone.clone()));
             });
 
+            let migrate_click_handler = Callback::new(move |_| {
+                migration_target_rws.set(Some(MigrationTarget::Workspace(
+                    workspace_name_for_migrate.clone(),
+                )));
+            });
+
             view! {
                 <div class="flex gap-2">
                     <span class="cursor-pointer" on:click=edit_click_handler title="Edit Workspace">
@@ -140,6 +151,13 @@ pub fn Workspace() -> impl IntoView {
                             title="Rotate Encryption Key"
                         >
                             <i class="ri-key-2-line ri-xl text-yellow-600" />
+                        </span>
+                        <span
+                            class="cursor-pointer"
+                            on:click=move |_| migrate_click_handler.call(())
+                            title="Run Schema Migration"
+                        >
+                            <i class="ri-database-2-line ri-xl text-purple-600" />
                         </span>
                     </Show>
                 </div>
@@ -276,12 +294,26 @@ pub fn Workspace() -> impl IntoView {
                                 icon="ri-briefcase-fill"
                                 number=total_workspaces
                             />
-                            <DrawerBtn
-                                drawer_id="workspace_drawer"
-                                class="self-end"
-                                text="Create Workspace"
-                                icon_class="ri-add-line"
-                            />
+                            <div class="flex items-end gap-4">
+                                <Show when=move || {
+                                    admin_params_rws.with(|p| p.admin.unwrap_or_default())
+                                }>
+                                    <Button
+                                        text="Migrate All Workspaces"
+                                        icon_class="ri-database-2-line"
+                                        on_click=move |ev: MouseEvent| {
+                                            ev.prevent_default();
+                                            migration_target_rws
+                                                .set(Some(MigrationTarget::AllWorkspaces));
+                                        }
+                                    />
+                                </Show>
+                                <DrawerBtn
+                                    drawer_id="workspace_drawer"
+                                    text="Create Workspace"
+                                    icon_class="ri-add-line"
+                                />
+                            </div>
                         </div>
                         <div class="card w-full bg-base-100 rounded-xl overflow-hidden shadow">
                             <div class="card-body overflow-y-auto overflow-x-visible">
@@ -310,6 +342,22 @@ pub fn Workspace() -> impl IntoView {
                             workspace_resource.refetch();
                         }
                         workspace_name
+                    />
+                }
+            }
+            None => ().into_view(),
+        }}
+
+        {move || match migration_target_rws.get() {
+            Some(target) => {
+                view! {
+                    <WorkspaceMigrateModal
+                        target
+                        on_close=move |_| migration_target_rws.set(None)
+                        on_complete=move |_| {
+                            migration_target_rws.set(None);
+                            workspace_resource.refetch();
+                        }
                     />
                 }
             }

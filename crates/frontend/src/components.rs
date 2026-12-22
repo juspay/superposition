@@ -49,3 +49,4 @@ pub mod variable_form;
 pub mod variant_form;
 pub mod webhook_form;
 pub mod workspace_form;
+pub mod workspace_migrate_modal;

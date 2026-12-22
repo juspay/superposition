@@ -873,6 +873,24 @@ pub mod workspaces {
 
         parse_json_response(response).await
     }
+
+    pub async fn migrate(
+        workspace: &str,
+        org_id: &str,
+    ) -> Result<WorkspaceResponse, String> {
+        let host = use_host_server();
+        let url = format!("{host}/workspaces/{workspace}/db/migrate");
+
+        let response = request(
+            url,
+            reqwest::Method::POST,
+            None::<()>,
+            construct_request_headers(&[("x-org-id", org_id)])?,
+        )
+        .await?;
+
+        parse_json_response(response).await
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
