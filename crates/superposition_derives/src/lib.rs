@@ -445,23 +445,9 @@ pub fn authorized(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut input_fn = parse_macro_input!(item as ItemFn);
     let fn_name = input_fn.sig.ident.to_string();
 
-    let service_utils_path: syn::Path = match crate_name("service_utils") {
-        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
-        Ok(FoundCrate::Name(name)) => {
-            let ident = format_ident!("{}", name);
-            syn::parse_quote!(::#ident)
-        }
-        Err(_) => syn::parse_quote!(::service_utils),
-    };
+    let service_utils_path = crate_path("service_utils");
 
-    let superposition_types_path: syn::Path = match crate_name("superposition_types") {
-        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
-        Ok(FoundCrate::Name(name)) => {
-            let ident = format_ident!("{}", name);
-            syn::parse_quote!(::#ident)
-        }
-        Err(_) => syn::parse_quote!(::superposition_types),
-    };
+    let superposition_types_path = crate_path("superposition_types");
 
     // Parse attribute arguments using proper syn parsing
     let args = parse_macro_input!(attr as AuthorizedArgs);
@@ -543,6 +529,20 @@ pub fn authorized(attr: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
+fn crate_path(name: &str) -> syn::Path {
+    match crate_name(name) {
+        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
+        Ok(FoundCrate::Name(found)) => {
+            let ident = format_ident!("{}", found);
+            syn::parse_quote!(::#ident)
+        }
+        Err(_) => {
+            let ident = format_ident!("{}", name);
+            syn::parse_quote!(::#ident)
+        }
+    }
+}
+
 fn pascal_case(s: &str) -> String {
     s.split(&['-', '_'])
         .map(|word| {
@@ -566,14 +566,7 @@ fn pascal_case(s: &str) -> String {
 pub fn declare_resource(input: TokenStream) -> TokenStream {
     let resource = parse_macro_input!(input as syn::Ident);
 
-    let superposition_types_path: syn::Path = match crate_name("superposition_types") {
-        Ok(FoundCrate::Itself) => syn::parse_quote!(crate),
-        Ok(FoundCrate::Name(name)) => {
-            let ident = format_ident!("{}", name);
-            syn::parse_quote!(::#ident)
-        }
-        Err(_) => syn::parse_quote!(::superposition_types),
-    };
+    let superposition_types_path = crate_path("superposition_types");
 
     quote! {
         #[doc(hidden)]

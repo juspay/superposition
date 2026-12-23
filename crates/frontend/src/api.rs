@@ -81,11 +81,11 @@ pub mod casbin {
     }
 
     pub mod policy {
-        use superposition_types::api::authz::casbin::PolicyRequest;
+        use superposition_types::api::authz::casbin::{PolicyRequest, PolicyResponse};
 
         use super::*;
 
-        pub async fn list(scope: AuthzScope) -> Result<Vec<Vec<String>>, String> {
+        pub async fn list(scope: AuthzScope) -> Result<Vec<PolicyResponse>, String> {
             let (url, headers) = casbin_url_and_headers("policy", scope)?;
 
             let response =

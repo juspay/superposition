@@ -216,7 +216,15 @@ CASBIN_DB_NAME=superposition
 CASBIN_DB_POOL_SIZE=3
 CASBIN_POLICY_REFRESH_INTERVAL=20
 ROOT_ADMIN_EMAIL=admin@example.com
+# Allow creating deny policies (`effect: "deny"`) and show the Deny rules UI. (true)
+AUTH_Z_DENY_POLICIES=true
 ```
+
+Setting `AUTH_Z_DENY_POLICIES=false` only blocks creating new deny policies;
+deny policies already stored in the Casbin table are still enforced.
+
+For how policies, roles, action groups and deny policies are evaluated, see
+[Authorization](./authorization.md).
 
 Initialize the Casbin policy table once:
 

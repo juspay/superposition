@@ -19,11 +19,14 @@ use futures_util::future::LocalBoxFuture;
 use no_auth::NoAuth;
 use superposition_macros::{forbidden, unexpected_error};
 use superposition_types::{
-    DispatchUser, InternalUser, Resource, User, result as superposition,
+    DispatchUser, InternalUser, Resource, User, api::authz::AuthzCapabilities,
+    result as superposition,
 };
 
 use crate::{
-    helpers::get_from_env_unsafe, kms::SecretProviderClient, service::types::AppEnv,
+    helpers::{get_from_env_or_default, get_from_env_unsafe},
+    kms::SecretProviderClient,
+    service::types::AppEnv,
 };
 
 pub trait Action: Send + Sync + 'static {
@@ -64,22 +67,16 @@ impl<A: Action> AuthZ<A> {
             return Ok(());
         }
 
-        let resp = self
-            .authz_handler
+        self.authz_handler
             .0
-            .is_allowed(
+            .authorize(
                 &self.domain,
                 &self.user,
                 &A::resource(),
                 action,
                 Some(attributes),
             )
-            .await
-            .map_err(|e| unexpected_error!("Error checking authorization: {}", e))?;
-
-        if !resp {
-            return Err(forbidden!("You are not authorized to perform this action."));
-        }
+            .await?;
         Ok(())
     }
 
@@ -134,16 +131,10 @@ impl<A: Action> FromRequest for AuthZ<A> {
         }
 
         Box::pin(async move {
-            let is_allowed = auth_z_handler
-                .is_allowed(&domain, &user, &A::resource(), &A::get(), None)
-                .await
-                .map_err(|e| unexpected_error!("Error checking authorization: {}", e))?;
-
-            if is_allowed {
-                Ok(AuthZ::new(auth_z_handler, domain, user, false))
-            } else {
-                Err(forbidden!("You are not authorized to perform this action."))
-            }
+            auth_z_handler
+                .authorize(&domain, &user, &A::resource(), &A::get(), None)
+                .await?;
+            Ok(AuthZ::new(auth_z_handler, domain, user, false))
         })
     }
 }
@@ -179,6 +170,15 @@ fn get_auth_z_provider() -> String {
 
 pub fn is_auth_z_enabled() -> bool {
     get_auth_z_provider().as_str() != "DISABLED"
+}
+
+pub fn authz_capabilities() -> AuthzCapabilities {
+    match get_auth_z_provider().as_str() {
+        "CASBIN" => AuthzCapabilities {
+            deny_policies: get_from_env_or_default("AUTH_Z_DENY_POLICIES", true),
+        },
+        _ => AuthzCapabilities::default(),
+    }
 }
 
 impl AuthZHandler {
