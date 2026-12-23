@@ -2,6 +2,16 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## cac_client-v0.27.1 - 2026-12-23
+#### Bug Fixes
+- **(superposition_types)** disable default actix-web features (#1215) - (6ecf5e7) - Rob Ede
+#### Miscellaneous Chores
+- **(version)** v0.116.0 [skip ci] - (4bad497) - Superposition Bot
+#### Refactoring
+- remove unnecessary clone from eval logic (#857) - (41c7a5d) - Ayush Jain
+
+- - -
+
 ## cac_client-v0.27.0 - 2026-08-03
 #### Features
 - add ignore-prefix filter for resolve api (#1115) - (889de8d) - sauraww

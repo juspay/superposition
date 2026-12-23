@@ -2,6 +2,15 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## experimentation_platform-v0.56.1 - 2026-12-23
+#### Bug Fixes
+- **(superposition_types)** disable default actix-web features (#1215) - (6ecf5e7) - Rob Ede
+#### Miscellaneous Chores
+- **(version)** v0.118.0 [skip ci] - (9f8783d) - Superposition Bot
+- update smithy version (#1077) - (04207ff) - Ayush Jain
+
+- - -
+
 ## experimentation_platform-v0.56.0 - 2026-09-05
 #### Features
 - add workspace-defined metric selections with cleanups (#1145) - (948faaa) - Ayush Jain

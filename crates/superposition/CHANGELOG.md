@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## superposition-v0.1.2 - 2026-12-23
+#### Bug Fixes
+- **(superposition_types)** disable default actix-web features (#1215) - (6ecf5e7) - Rob Ede
+
+- - -
+
 ## superposition-v0.1.1 - 2026-12-09
 #### Bug Fixes
 - **(redis)** use replicas in reads (#1204) - (61212be) - Datron

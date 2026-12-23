@@ -2,6 +2,27 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## v0.122.1 - 2026-12-23
+### Package updates
+- experimentation_platform bumped to experimentation_platform-v0.56.1
+- context_aware_config bumped to context_aware_config-v0.80.1
+- service_utils bumped to service_utils-v0.46.7
+- frontend bumped to frontend-v0.59.1
+- cac_client bumped to cac_client-v0.27.1
+- superposition bumped to superposition-v0.1.2
+- superposition_types bumped to superposition_types-v0.52.1
+### Global changes
+#### Bug Fixes
+- **(db)** add event_log partitions for 2027 and 2028 (#1219) - (c5d3645) - sauraww
+- **(db)** generate event_log partitions in a loop and add public partitions migration (#1220) - (26a0ed0) - sauraww
+- **(superposition_types)** disable default actix-web features (#1215) - (6ecf5e7) - Rob Ede
+#### Miscellaneous Chores
+- **(ci)** replace jetli/wasm-pack-action with taiki-e/install-action for wasm-pack (#1213) - (c2b81e4) - Ayush Jain
+- **(ci)** bump node to 26.15.1, except nix - waiting on a release (#1216) - (b961050) - Ayush Jain
+- rust code cleanup for FFI (#1127) - (a5ae6cb) - Ayush Jain
+
+- - -
+
 ## v0.122.0 - 2026-12-11
 ### Package updates
 - helm bumped to helm-v0.1.0

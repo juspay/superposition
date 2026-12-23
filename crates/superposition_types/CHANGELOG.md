@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## superposition_types-v0.52.1 - 2026-12-23
+#### Bug Fixes
+- **(db)** generate event_log partitions in a loop and add public partitions migration (#1220) - (26a0ed0) - sauraww
+- **(db)** add event_log partitions for 2027 and 2028 (#1219) - (c5d3645) - sauraww
+
+- - -
+
 ## superposition_types-v0.52.0 - 2026-11-19
 #### Features
 - support search, filtering and grouping for list default configs (#879) - (2e85645) - Ayush Jain

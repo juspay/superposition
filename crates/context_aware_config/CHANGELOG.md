@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## context_aware_config-v0.80.1 - 2026-12-23
+#### Bug Fixes
+- **(superposition_types)** disable default actix-web features (#1215) - (6ecf5e7) - Rob Ede
+
+- - -
+
 ## context_aware_config-v0.80.0 - 2026-11-19
 #### Bug Fixes
 - prevent sqli injection through workspace parameters (#1187) - (05a5356) - Datron
