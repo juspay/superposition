@@ -125,7 +125,10 @@ function testWithExternalFile(): boolean | null {
     try {
         const resolver = new NativeResolver();
         const jsonContent = fs.readFileSync(exampleFile, "utf8");
-        const result = resolver.parseConfigFileWithFilters(jsonContent, MarkupFormat.JSON);
+        const result = resolver.parseConfigFileWithFilters(
+            jsonContent,
+            MarkupFormat.JSON,
+        );
 
         console.log("\n✓ Successfully parsed external JSON file!");
         console.log("\nParsed configuration summary:");
@@ -169,7 +172,10 @@ function testErrorHandling(): void {
         console.log("-".repeat(50));
 
         try {
-            resolver.parseConfigFileWithFilters(testCase.json, MarkupFormat.JSON);
+            resolver.parseConfigFileWithFilters(
+                testCase.json,
+                MarkupFormat.JSON,
+            );
             console.log("✗ Expected error but parsing succeeded!");
         } catch (error: any) {
             console.log(`✓ Correctly caught error: ${error.constructor.name}`);
