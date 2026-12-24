@@ -61,6 +61,15 @@ export class NativeResolver {
             this.lib.core_provider_cache_eval_config = this.lib.func(
                 "OwnedStr core_provider_cache_eval_config(void*, const char*, const char*, const char*, const char*, const char*, char*, size_t)",
             );
+            this.lib.core_provider_cache_filter_config = this.lib.func(
+                "OwnedStr core_provider_cache_filter_config(void*, const char*, const char*, const char*, char*, size_t)",
+            );
+            this.lib.core_provider_cache_filter_experiment_config = this.lib.func(
+                "OwnedStr core_provider_cache_filter_experiment_config(void*, const char*, const char*, const char*, bool, char*, size_t)",
+            );
+            this.lib.core_provider_cache_get_applicable_variants = this.lib.func(
+                "OwnedStr core_provider_cache_get_applicable_variants(void*, const char*, const char*, const char*, const char*, char*, size_t)",
+            );
 
             this.isAvailable = true;
         } catch (error) {
@@ -555,6 +564,100 @@ export class NativeResolver {
                 if (err.length !== 0) throw new Error("ffi: " + err);
                 return JSON.parse(result);
             },
+            filterConfig(
+                dimensionData?: Record<string, any>,
+                filterPrefixes?: string[],
+                filterExcludePrefixes?: string[],
+            ): any {
+                const ebuf = Buffer.alloc(ERROR_BUFFER_SIZE);
+                const dimensionDataJson =
+                    dimensionData && Object.keys(dimensionData).length > 0
+                        ? JSON.stringify(dimensionData)
+                        : null;
+                const filterPrefixesJson =
+                    filterPrefixes && filterPrefixes.length > 0
+                        ? JSON.stringify(filterPrefixes)
+                        : null;
+                const filterExcludePrefixesJson =
+                    filterExcludePrefixes && filterExcludePrefixes.length > 0
+                        ? JSON.stringify(filterExcludePrefixes)
+                        : null;
+                const result = lib.core_provider_cache_filter_config(
+                    handle,
+                    dimensionDataJson,
+                    filterPrefixesJson,
+                    filterExcludePrefixesJson,
+                    ebuf,
+                    ebuf.length,
+                );
+                const err = ebuf.toString("utf8").split("\0")[0];
+                if (err.length !== 0) throw new Error("ffi: " + err);
+                return JSON.parse(result);
+            },
+            filterExperiment(
+                dimensionData?: Record<string, any>,
+                filterPrefixes?: string[],
+                filterExcludePrefixes?: string[],
+                partialApply: boolean = false,
+            ): any {
+                const ebuf = Buffer.alloc(ERROR_BUFFER_SIZE);
+                const dimensionDataJson =
+                    dimensionData && Object.keys(dimensionData).length > 0
+                        ? JSON.stringify(dimensionData)
+                        : null;
+                const filterPrefixesJson =
+                    filterPrefixes && filterPrefixes.length > 0
+                        ? JSON.stringify(filterPrefixes)
+                        : null;
+                const filterExcludePrefixesJson =
+                    filterExcludePrefixes && filterExcludePrefixes.length > 0
+                        ? JSON.stringify(filterExcludePrefixes)
+                        : null;
+                const result = lib.core_provider_cache_filter_experiment_config(
+                    handle,
+                    dimensionDataJson,
+                    filterPrefixesJson,
+                    filterExcludePrefixesJson,
+                    partialApply,
+                    ebuf,
+                    ebuf.length,
+                );
+                const err = ebuf.toString("utf8").split("\0")[0];
+                if (err.length !== 0) throw new Error("ffi: " + err);
+                return JSON.parse(result);
+            },
+            getApplicableVariants(
+                dimensionData?: Record<string, any>,
+                filterPrefixes?: string[],
+                filterExcludePrefixes?: string[],
+                targetingKey?: string | null,
+            ): string[] {
+                const ebuf = Buffer.alloc(ERROR_BUFFER_SIZE);
+                const dimensionDataJson =
+                    dimensionData && Object.keys(dimensionData).length > 0
+                        ? JSON.stringify(dimensionData)
+                        : null;
+                const filterPrefixesJson =
+                    filterPrefixes && filterPrefixes.length > 0
+                        ? JSON.stringify(filterPrefixes)
+                        : null;
+                const filterExcludePrefixesJson =
+                    filterExcludePrefixes && filterExcludePrefixes.length > 0
+                        ? JSON.stringify(filterExcludePrefixes)
+                        : null;
+                const result = lib.core_provider_cache_get_applicable_variants(
+                    handle,
+                    dimensionDataJson,
+                    filterPrefixesJson,
+                    filterExcludePrefixesJson,
+                    targetingKey || null,
+                    ebuf,
+                    ebuf.length,
+                );
+                const err = ebuf.toString("utf8").split("\0")[0];
+                if (err.length !== 0) throw new Error("ffi: " + err);
+                return JSON.parse(result);
+            },
             free(): void {
                 lib.core_provider_cache_free(handle);
             },
@@ -565,3 +668,9 @@ export class NativeResolver {
         throw new Error("ffi: " + err);
     }
 }
+
+/**
+ * The provider-cache handle returned by {@link NativeResolver.createProviderCache}.
+ * Derived from the factory's return so the two never drift.
+ */
+export type ProviderCache = ReturnType<NativeResolver["createProviderCache"]>;
