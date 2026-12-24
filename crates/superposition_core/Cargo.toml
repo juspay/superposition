@@ -10,6 +10,7 @@ repository = { workspace = true }
 readme = "README.md"
 
 [dependencies]
+ahash = "0.8.12"
 bigdecimal = { workspace = true }
 blake3 = { workspace = true }
 itertools = { workspace = true }

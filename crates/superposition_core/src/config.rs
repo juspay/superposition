@@ -161,11 +161,43 @@ fn get_overrides(
     mut overrides: Cow<'_, HashMap<String, Overrides>>,
     merge_strategy: &MergeStrategy,
 ) -> Map<String, Value> {
+    let query_lookup: ahash::AHashMap<&str, &Value> = query_data
+        .iter()
+        .map(|(key, value)| (key.as_str(), value))
+        .collect();
+
+    let matches_condition = |condition: &Map<String, Value>| {
+        superposition_types::logic::apply_with_lookup(condition, |dimension| {
+            query_lookup.get(dimension).copied()
+        })
+    };
+
+    if matches!(merge_strategy, MergeStrategy::REPLACE) {
+        let mut result = Map::new();
+
+        for context in contexts.iter().rev() {
+            if !matches_condition(&context.condition) {
+                continue;
+            }
+
+            let override_key = context.override_with_keys.get_key();
+
+            if let Some(values) = overrides.get(override_key) {
+                for (key, value) in values.iter() {
+                    if !result.contains_key(key) {
+                        result.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
     // borrow the keys instead of allocating two Strings per matching context
     let mut final_consumer_context: HashMap<&str, &str> = HashMap::new();
 
     contexts.retain(|&context| {
-        if !superposition_types::apply(&context.condition, query_data) {
+        if !matches_condition(&context.condition) {
             return false;
         }
         final_consumer_context.insert(
