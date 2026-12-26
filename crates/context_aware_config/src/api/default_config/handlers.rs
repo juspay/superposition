@@ -244,20 +244,6 @@ async fn update_handler(
 
     let conn = write_permit.connection();
 
-    let existing = fetch_default_key(&key_str, conn, &workspace_context.schema_name)
-        .map_err(|e| match e {
-            superposition::AppError::DbError(diesel::NotFound) => {
-                bad_argument!(
-                    "No record found for {}. Use create endpoint instead.",
-                    key_str
-                )
-            }
-            _ => {
-                log::error!("Failed to fetch {key_str}: {e}");
-                unexpected_error!("Something went wrong.")
-            }
-        })?;
-
     validate_change_reason(
         &workspace_context,
         &req.change_reason,
@@ -266,29 +252,25 @@ async fn update_handler(
     )
     .await?;
 
-    let value = req.value.clone().unwrap_or_else(|| existing.value.clone());
-
-    if let Some(ref schema) = req.schema {
-        let schema = Value::from(schema);
-
-        let jschema = try_into_jsonschema(&schema).map_err(|e| {
-            log::info!("Failed to compile JSON schema: {e}");
-            bad_argument!("Invalid JSON schema.")
-        })?;
-
-        jschema.validate(&value).map_err(|e| {
-            let verrors = e.collect::<Vec<ValidationError>>();
-            validation_error!(
-                "Schema validation failed: {}",
-                &validation_err_to_str(verrors)
-                    .first()
-                    .unwrap_or(&String::new())
-            )
-        })?;
-    }
-
     if let Some(ref validation_function_name) = req.value_validation_function_name {
-        let value = req.value.clone().unwrap_or_else(|| existing.value.clone());
+        let value =
+            match req.value.clone() {
+                Some(v) => v,
+                None => fetch_default_key(&key_str, conn, &workspace_context.schema_name)
+                    .map_err(|e| match e {
+                        superposition::AppError::DbError(diesel::NotFound) => {
+                            bad_argument!(
+                                "No record found for {}. Use create endpoint instead.",
+                                key_str
+                            )
+                        }
+                        _ => {
+                            log::error!("Failed to fetch {key_str}: {e}");
+                            unexpected_error!("Something went wrong.")
+                        }
+                    })?
+                    .value,
+            };
 
         validate_default_config_with_function(
             &workspace_context,
@@ -301,17 +283,57 @@ async fn update_handler(
         .await?
     }
 
-    if let Some(ref value_compute_function_name) = req.value_compute_function_name {
-        validate_fn_published(
-            value_compute_function_name,
-            FunctionType::ValueCompute,
-            conn,
-            &workspace_context.schema_name,
-        )?;
-    }
-
     let (db_row, config_version) =
         conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+            let existing = fetch_default_key_for_update(
+                &key_str,
+                transaction_conn,
+                &workspace_context.schema_name,
+            )
+            .map_err(|e| match e {
+                superposition::AppError::DbError(diesel::NotFound) => {
+                    bad_argument!(
+                        "No record found for {}. Use create endpoint instead.",
+                        key_str
+                    )
+                }
+                _ => {
+                    log::error!("Failed to fetch {key_str}: {e}");
+                    unexpected_error!("Something went wrong.")
+                }
+            })?;
+
+            let value = req.value.clone().unwrap_or_else(|| existing.value.clone());
+
+            if let Some(ref schema) = req.schema {
+                let schema = Value::from(schema);
+
+                let jschema = try_into_jsonschema(&schema).map_err(|e| {
+                    log::info!("Failed to compile JSON schema: {e}");
+                    bad_argument!("Invalid JSON schema.")
+                })?;
+
+                jschema.validate(&value).map_err(|e| {
+                    let verrors = e.collect::<Vec<ValidationError>>();
+                    validation_error!(
+                        "Schema validation failed: {}",
+                        &validation_err_to_str(verrors)
+                            .first()
+                            .unwrap_or(&String::new())
+                    )
+                })?;
+            }
+
+            if let Some(ref value_compute_function_name) = req.value_compute_function_name
+            {
+                validate_fn_published(
+                    value_compute_function_name,
+                    FunctionType::ValueCompute,
+                    transaction_conn,
+                    &workspace_context.schema_name,
+                )?;
+            }
+
             let change_reason = req.change_reason.clone();
             let val = diesel::update(dsl::default_configs)
                 .filter(dsl::key.eq(key_str.clone()))
@@ -432,6 +454,20 @@ fn fetch_default_key(
         .filter(schema::default_configs::key.eq(key))
         .select(models::DefaultConfig::as_select())
         .schema_name(schema_name)
+        .get_result(conn)?;
+    Ok(res)
+}
+
+fn fetch_default_key_for_update(
+    key: &String,
+    conn: &mut DBConnection,
+    schema_name: &SchemaName,
+) -> superposition::Result<models::DefaultConfig> {
+    let res = dsl::default_configs
+        .filter(schema::default_configs::key.eq(key))
+        .select(models::DefaultConfig::as_select())
+        .schema_name(schema_name)
+        .for_update()
         .get_result(conn)?;
     Ok(res)
 }

@@ -104,9 +104,9 @@ use super::{
     },
     helpers::{
         add_variant_dimension_to_ctx, check_variant_types,
-        check_variants_override_coverage, extract_override_keys, fetch_cac_config,
-        fetch_experiment, handle_experiment_group_membership, hash, validate_experiment,
-        validate_override_keys,
+        check_variants_override_coverage, ensure_status, extract_override_keys,
+        fetch_cac_config, fetch_experiment, handle_experiment_group_membership, hash,
+        lock_experiment, validate_experiment, validate_override_keys,
     },
 };
 
@@ -714,6 +714,12 @@ pub async fn conclude(
 
     let updated_experiment =
         conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+            let experiment = lock_experiment(
+                &experiment_id,
+                transaction_conn,
+                &workspace_context.schema_name,
+            )?;
+            ensure_status(&experiment, experiment.status.discardable(), "concluded")?;
             if let Some(experiment_group_id) = experiment.experiment_group_id {
                 detach_experiment_from_group(
                     &experiment,
@@ -888,6 +894,12 @@ pub async fn discard(
 
     let updated_experiment =
         conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+            let experiment = lock_experiment(
+                &experiment_id,
+                transaction_conn,
+                &workspace_context.schema_name,
+            )?;
+            ensure_status(&experiment, experiment.status.discardable(), "discarded")?;
             if let Some(experiment_group_id) = experiment.experiment_group_id {
                 detach_experiment_from_group(
                     &experiment,
@@ -1467,21 +1479,28 @@ async fn ramp_handler(
     }
 
     let now = Utc::now();
-    let started_by_request = match experiment.status {
-        ExperimentStatusType::CREATED => StartedByChangeSet {
-            started_by: Some(user.get_email()),
-            started_at: Some(now),
-        },
-        _ => StartedByChangeSet {
-            started_by: None,
-            started_at: None,
-        },
-    };
-
-    let mut experiment_group_id = experiment.experiment_group_id;
+    let validated_status = experiment.status;
 
     let updated_experiment =
         conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+            let experiment = lock_experiment(
+                &exp_id,
+                transaction_conn,
+                &workspace_context.schema_name,
+            )?;
+            // The checks above ran for `validated_status`, so any other status needs a retry.
+            ensure_status(&experiment, experiment.status == validated_status, "ramped")?;
+            let started_by_request = match experiment.status {
+                ExperimentStatusType::CREATED => StartedByChangeSet {
+                    started_by: Some(user.get_email()),
+                    started_at: Some(now),
+                },
+                _ => StartedByChangeSet {
+                    started_by: None,
+                    started_at: None,
+                },
+            };
+            let mut experiment_group_id = experiment.experiment_group_id;
             if experiment.status == ExperimentStatusType::CREATED
                 && experiment_group_id.is_none()
             {
@@ -1863,6 +1882,12 @@ async fn update_handler(
 
     let updated_experiment =
         conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+            let experiment = lock_experiment(
+                &experiment_id,
+                transaction_conn,
+                &workspace_context.schema_name,
+            )?;
+            ensure_status(&experiment, experiment.status.discardable(), "updated")?;
             let experiment_group_id_result = handle_experiment_group_membership(
                 &experiment,
                 &experiment_group_id,
@@ -1991,32 +2016,29 @@ pub async fn pause(
 ) -> superposition::Result<Experiment> {
     use superposition_types::database::schema::experiments::dsl;
 
-    let experiment: Experiment = dsl::experiments
-        .find(experiment_id)
-        .schema_name(&workspace_context.schema_name)
-        .get_result::<Experiment>(conn)?;
+    conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+        let experiment = lock_experiment(
+            &experiment_id,
+            transaction_conn,
+            &workspace_context.schema_name,
+        )?;
+        ensure_status(&experiment, experiment.status.pausable(), "paused")?;
 
-    if !experiment.status.pausable() {
-        return Err(bad_argument!(
-            "experiment with id {} cannot be paused",
-            experiment_id
-        ));
-    }
+        // not removing buckets here, so that once resumed, the experiment can continue
+        let updated_experiment = diesel::update(dsl::experiments)
+            .filter(dsl::id.eq(experiment_id))
+            .set((
+                req,
+                dsl::status.eq(ExperimentStatusType::PAUSED),
+                dsl::last_modified.eq(Utc::now()),
+                dsl::last_modified_by.eq(user.get_email()),
+            ))
+            .returning(Experiment::as_returning())
+            .schema_name(&workspace_context.schema_name)
+            .get_result::<Experiment>(transaction_conn)?;
 
-    // not removing buckets here, so that once resumed, the experiment can continue
-    let updated_experiment = diesel::update(dsl::experiments)
-        .filter(dsl::id.eq(experiment_id))
-        .set((
-            req,
-            dsl::status.eq(ExperimentStatusType::PAUSED),
-            dsl::last_modified.eq(Utc::now()),
-            dsl::last_modified_by.eq(user.get_email()),
-        ))
-        .returning(Experiment::as_returning())
-        .schema_name(&workspace_context.schema_name)
-        .get_result::<Experiment>(conn)?;
-
-    Ok(updated_experiment)
+        Ok(updated_experiment)
+    })
 }
 
 #[authorized]
@@ -2088,29 +2110,26 @@ pub async fn resume(
 ) -> superposition::Result<Experiment> {
     use superposition_types::database::schema::experiments::dsl;
 
-    let experiment: Experiment = dsl::experiments
-        .find(experiment_id)
-        .schema_name(&workspace_context.schema_name)
-        .get_result::<Experiment>(conn)?;
+    conn.transaction::<_, superposition::AppError, _>(|transaction_conn| {
+        let experiment = lock_experiment(
+            &experiment_id,
+            transaction_conn,
+            &workspace_context.schema_name,
+        )?;
+        ensure_status(&experiment, experiment.status.resumable(), "resumed")?;
 
-    if !experiment.status.resumable() {
-        return Err(bad_argument!(
-            "experiment with id {} cannot be resumed",
-            experiment_id
-        ));
-    }
+        let updated_experiment = diesel::update(dsl::experiments)
+            .filter(dsl::id.eq(experiment_id))
+            .set((
+                req,
+                dsl::status.eq(ExperimentStatusType::INPROGRESS),
+                dsl::last_modified.eq(Utc::now()),
+                dsl::last_modified_by.eq(user.get_email()),
+            ))
+            .returning(Experiment::as_returning())
+            .schema_name(&workspace_context.schema_name)
+            .get_result::<Experiment>(transaction_conn)?;
 
-    let updated_experiment = diesel::update(dsl::experiments)
-        .filter(dsl::id.eq(experiment_id))
-        .set((
-            req,
-            dsl::status.eq(ExperimentStatusType::INPROGRESS),
-            dsl::last_modified.eq(Utc::now()),
-            dsl::last_modified_by.eq(user.get_email()),
-        ))
-        .returning(Experiment::as_returning())
-        .schema_name(&workspace_context.schema_name)
-        .get_result::<Experiment>(conn)?;
-
-    Ok(updated_experiment)
+        Ok(updated_experiment)
+    })
 }

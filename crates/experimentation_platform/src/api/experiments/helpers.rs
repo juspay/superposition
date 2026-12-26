@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use actix_http::header;
+use actix_http::{StatusCode, header};
 use actix_web::web::Data;
 use cac_client::utils::json_to_sorted_string;
 use chrono::{DateTime, Utc};
@@ -19,7 +19,7 @@ use service_utils::{
     },
     service::types::{AppState, ExperimentationFlags, SchemaName, WorkspaceContext},
 };
-use superposition_macros::{bad_argument, unexpected_error};
+use superposition_macros::{bad_argument, response_error, unexpected_error};
 use superposition_types::{
     Condition, Config, DBConnection, Exp, Overrides, PaginatedResponse, User,
     api::{
@@ -743,6 +743,38 @@ pub fn fetch_experiment(
     Ok(result)
 }
 
+/// Reads the experiment and locks its row until the transaction ends. Every
+/// writer must decide on this row, not on one read before the transaction.
+pub fn lock_experiment(
+    experiment_id: &i64,
+    transaction_conn: &mut DBConnection,
+    schema_name: &SchemaName,
+) -> superposition::Result<Experiment> {
+    Ok(experiments::experiments
+        .find(experiment_id)
+        .schema_name(schema_name)
+        .for_update()
+        .get_result::<Experiment>(transaction_conn)?)
+}
+
+/// Fails with 409 when the experiment changed after the caller validated it.
+pub fn ensure_status(
+    experiment: &Experiment,
+    allowed: bool,
+    action: &str,
+) -> superposition::Result<()> {
+    if allowed {
+        return Ok(());
+    }
+    Err(response_error!(
+        StatusCode::CONFLICT,
+        format!(
+            "experiment {} is now {} and cannot be {action}",
+            experiment.id, experiment.status
+        )
+    ))
+}
+
 pub async fn validate_control_overrides(
     control_overrides: &Exp<Overrides>,
     exp_context: &Condition,
@@ -1024,5 +1056,86 @@ mod metric_selection_tests {
         let mut ws = workspace_metrics(true);
         ws.definitions = None;
         assert!(validate_metric_selection(&selection(), &ws).is_err());
+    }
+}
+
+#[cfg(test)]
+mod status_guard_tests {
+    use super::ensure_status;
+    use actix_http::StatusCode;
+    use chrono::Utc;
+    use superposition_types::{
+        database::models::{
+            ChangeReason, Description,
+            experimentation::{
+                Experiment, ExperimentMetrics, ExperimentStatusType, ExperimentType,
+                TrafficPercentage, Variants,
+            },
+        },
+        result::AppError,
+    };
+
+    fn experiment_with_status(status: ExperimentStatusType) -> Experiment {
+        Experiment {
+            id: 42,
+            created_at: Utc::now(),
+            created_by: "tester@example.com".to_string(),
+            last_modified: Utc::now(),
+            name: "test-exp".to_string(),
+            experiment_type: ExperimentType::Default,
+            override_keys: vec!["k".to_string()],
+            status,
+            traffic_percentage: TrafficPercentage::default(),
+            started_at: None,
+            started_by: None,
+            context: serde_json::from_value(serde_json::json!({})).unwrap(),
+            variants: Variants::new(vec![]),
+            last_modified_by: "tester@example.com".to_string(),
+            chosen_variant: None,
+            description: Description::try_from("desc".to_string()).unwrap(),
+            change_reason: ChangeReason::try_from("reason".to_string()).unwrap(),
+            metrics: ExperimentMetrics::default(),
+            experiment_group_id: None,
+            idempotency_key: None,
+        }
+    }
+
+    #[test]
+    fn allows_when_predicate_holds() {
+        let exp = experiment_with_status(ExperimentStatusType::INPROGRESS);
+        assert!(ensure_status(&exp, exp.status.pausable(), "paused").is_ok());
+        assert!(ensure_status(&exp, exp.status.discardable(), "concluded").is_ok());
+    }
+
+    #[test]
+    fn returns_conflict_when_status_changed_before_write() {
+        let concluded = experiment_with_status(ExperimentStatusType::CONCLUDED);
+        let err = ensure_status(
+            &concluded,
+            concluded.status == ExperimentStatusType::INPROGRESS,
+            "ramped",
+        )
+        .unwrap_err();
+        match err {
+            AppError::ResponseError(resp) => {
+                assert_eq!(resp.status_code, StatusCode::CONFLICT);
+                assert!(resp.message.contains("42"));
+                assert!(resp.message.contains("CONCLUDED"));
+                assert!(resp.message.contains("ramped"));
+            }
+            other => panic!("expected 409 ResponseError, got {other:?}"),
+        }
+
+        let discarded = experiment_with_status(ExperimentStatusType::DISCARDED);
+        let err =
+            ensure_status(&discarded, discarded.status.pausable(), "paused").unwrap_err();
+        match err {
+            AppError::ResponseError(resp) => {
+                assert_eq!(resp.status_code, StatusCode::CONFLICT);
+                assert!(resp.message.contains("DISCARDED"));
+                assert!(resp.message.contains("paused"));
+            }
+            other => panic!("expected 409 ResponseError, got {other:?}"),
+        }
     }
 }

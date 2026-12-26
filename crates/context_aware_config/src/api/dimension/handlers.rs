@@ -330,76 +330,88 @@ async fn update_handler(
     )
     .await?;
 
-    let dimension_data: Dimension = dimensions::dsl::dimensions
-        .filter(dimensions::dimension.eq(name.clone()))
-        .schema_name(&workspace_context.schema_name)
-        .get_result::<Dimension>(conn)?;
-
-    let num_rows = dimensions
-        .count()
-        .schema_name(&workspace_context.schema_name)
-        .get_result::<i64>(conn)
-        .map_err(|err| {
-            log::error!("failed to fetch number of dimension with error: {}", err);
-            db_error!(err)
-        })?;
-
-    if let Some(ref new_schema) = update_req.schema {
-        let schema_value = Value::from(new_schema);
-        match dimension_data.dimension_type {
-            DimensionType::Regular {} | DimensionType::RemoteCohort(_) => {
-                allow_primitive_types(new_schema)?;
-                validate_schema(&schema_value).map_err(|e| {
-                    superposition::AppError::ValidationError(format!(
-                        "JSON Schema's schema is broken - this is unexpected {}",
-                        e.join("")
-                    ))
-                })?;
-            }
-            DimensionType::LocalCohort(ref cohort_based_on) => {
-                validate_cohort_schema(
-                    &schema_value,
-                    cohort_based_on,
-                    &workspace_context.schema_name,
-                    conn,
-                )?;
-            }
-        }
-    }
-
-    if let Some(ref new_position) = update_req.position {
-        match dimension_data.dimension_type {
-            DimensionType::Regular {} => (),
-            DimensionType::RemoteCohort(ref cohort_based_on)
-            | DimensionType::LocalCohort(ref cohort_based_on) => {
-                let based_on_dimension = does_dimension_exist_for_cohorting(
-                    cohort_based_on,
-                    &workspace_context.schema_name,
-                    conn,
-                )?;
-                validate_cohort_position(new_position, &based_on_dimension, false)?;
-            }
-        }
-    }
-
-    if let Some(ref fn_name) = update_req.value_validation_function_name {
-        validate_validation_function(fn_name, conn, &workspace_context.schema_name)?;
-    }
-
-    if let Some(ref value_compute_function_name_) = update_req.value_compute_function_name
-    {
-        validate_value_compute_function(
-            &dimension_data.dimension_type,
-            value_compute_function_name_,
-            conn,
-            &workspace_context.schema_name,
-        )?;
-    }
-
     let update_change_reason = update_req.change_reason.clone();
 
     let (result, is_mandatory, config_version) = conn
         .transaction::<_, superposition::AppError, _>(|transaction_conn| {
+            let dimension_data: Dimension = dimensions::dsl::dimensions
+                .filter(dimensions::dimension.eq(name.clone()))
+                .schema_name(&workspace_context.schema_name)
+                .for_update()
+                .get_result::<Dimension>(transaction_conn)?;
+
+            let num_rows = dimensions
+                .count()
+                .schema_name(&workspace_context.schema_name)
+                .get_result::<i64>(transaction_conn)
+                .map_err(|err| {
+                    log::error!(
+                        "failed to fetch number of dimension with error: {}",
+                        err
+                    );
+                    db_error!(err)
+                })?;
+
+            if let Some(ref new_schema) = update_req.schema {
+                let schema_value = Value::from(new_schema);
+                match dimension_data.dimension_type {
+                    DimensionType::Regular {} | DimensionType::RemoteCohort(_) => {
+                        allow_primitive_types(new_schema)?;
+                        validate_schema(&schema_value).map_err(|e| {
+                            superposition::AppError::ValidationError(format!(
+                                "JSON Schema's schema is broken - this is unexpected {}",
+                                e.join("")
+                            ))
+                        })?;
+                    }
+                    DimensionType::LocalCohort(ref cohort_based_on) => {
+                        validate_cohort_schema(
+                            &schema_value,
+                            cohort_based_on,
+                            &workspace_context.schema_name,
+                            transaction_conn,
+                        )?;
+                    }
+                }
+            }
+
+            if let Some(ref new_position) = update_req.position {
+                match dimension_data.dimension_type {
+                    DimensionType::Regular {} => (),
+                    DimensionType::RemoteCohort(ref cohort_based_on)
+                    | DimensionType::LocalCohort(ref cohort_based_on) => {
+                        let based_on_dimension = does_dimension_exist_for_cohorting(
+                            cohort_based_on,
+                            &workspace_context.schema_name,
+                            transaction_conn,
+                        )?;
+                        validate_cohort_position(
+                            new_position,
+                            &based_on_dimension,
+                            false,
+                        )?;
+                    }
+                }
+            }
+
+            if let Some(ref fn_name) = update_req.value_validation_function_name {
+                validate_validation_function(
+                    fn_name,
+                    transaction_conn,
+                    &workspace_context.schema_name,
+                )?;
+            }
+
+            if let Some(ref value_compute_function_name_) =
+                update_req.value_compute_function_name
+            {
+                validate_value_compute_function(
+                    &dimension_data.dimension_type,
+                    value_compute_function_name_,
+                    transaction_conn,
+                    &workspace_context.schema_name,
+                )?;
+            }
             if let Some(position_val) = update_req.position {
                 let new_position = position_val;
                 validate_dimension_position(

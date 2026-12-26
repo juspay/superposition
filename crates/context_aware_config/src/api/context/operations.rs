@@ -66,13 +66,22 @@ pub fn upsert(
                     user,
                     &workspace_context.schema_name,
                 )
-            } else {
+            } else if already_under_txn {
                 update_override_of_existing_ctx(
                     conn,
                     new_ctx,
                     user,
                     &workspace_context.schema_name,
                 )
+            } else {
+                conn.transaction(|transaction_conn| {
+                    update_override_of_existing_ctx(
+                        transaction_conn,
+                        new_ctx,
+                        user,
+                        &workspace_context.schema_name,
+                    )
+                })
             }
         }
         Err(e) => {
@@ -180,6 +189,7 @@ pub fn r#move(
     let old_context = dsl::contexts
         .filter(dsl::id.eq(&old_ctx_id))
         .schema_name(&workspace_context.schema_name)
+        .for_update()
         .get_result::<Context>(conn)?;
 
     let context = diesel::update(dsl::contexts)
