@@ -463,6 +463,7 @@ pub fn update_override_of_existing_ctx(
         .filter(dsl::id.eq(ctx.id.clone()))
         .select(dsl::override_)
         .schema_name(schema_name)
+        .for_update()
         .first(conn)?;
     superposition_core::merge(
         &mut new_override,
@@ -537,4 +538,104 @@ pub fn changed_keys<'a>(
             old_value != new_value
         })
         .collect()
+}
+
+#[cfg(test)]
+mod race_tests {
+    use super::*;
+    use diesel::{
+        Connection, PgConnection,
+        r2d2::{ConnectionManager, Pool},
+    };
+    use std::sync::{Arc, Barrier};
+
+    fn ctx(key: &str) -> Context {
+        let value = |v: Value| v.as_object().cloned().unwrap();
+        Context {
+            id: "ctx1".into(),
+            value: Cac::<Condition>::validate_db_data(value(
+                serde_json::json!({"city": "Delhi"}),
+            ))
+            .unwrap()
+            .into_inner(),
+            override_id: "x".into(),
+            override_: Cac::<Overrides>::validate_db_data(value(
+                serde_json::json!({key: 1}),
+            ))
+            .unwrap()
+            .into_inner(),
+            created_at: Utc::now(),
+            created_by: "u".into(),
+            last_modified_at: Utc::now(),
+            last_modified_by: "u".into(),
+            weight: 1.into(),
+            description: Description::try_from("d".to_string()).unwrap(),
+            change_reason: superposition_types::database::models::ChangeReason::try_from(
+                "c".to_string(),
+            )
+            .unwrap(),
+        }
+    }
+
+    #[test]
+    #[ignore = "requires RACE_DB PostgreSQL connection URL"]
+    fn concurrent_puts_keep_both_keys() {
+        let pool = Pool::builder()
+            .max_size(3)
+            .build(ConnectionManager::<PgConnection>::new(
+                std::env::var("RACE_DB").unwrap(),
+            ))
+            .unwrap();
+        let schema = SchemaName("ws".into());
+        let (mut lost, rounds) = (0, 300);
+        for _ in 0..rounds {
+            let mut c = pool.get().unwrap();
+            diesel::sql_query("delete from ws.contexts")
+                .execute(&mut c)
+                .unwrap();
+            diesel::insert_into(contexts::dsl::contexts)
+                .values(ctx("base"))
+                .returning(Context::as_returning())
+                .schema_name(&schema)
+                .execute(&mut c)
+                .unwrap();
+            drop(c);
+            let barrier = Arc::new(Barrier::new(2));
+            let writers: Vec<_> = ["fee", "limit"]
+                .into_iter()
+                .map(|key| {
+                    let (pool, barrier, schema) =
+                        (pool.clone(), barrier.clone(), SchemaName("ws".into()));
+                    std::thread::spawn(move || {
+                        let mut conn = pool.get().unwrap();
+                        conn.transaction::<_, superposition::AppError, _>(|t| {
+                            diesel::sql_query("select 1").execute(t)?;
+                            barrier.wait();
+                            update_override_of_existing_ctx(
+                                t,
+                                ctx(key),
+                                &User::default(),
+                                &schema,
+                            )
+                        })
+                        .unwrap();
+                    })
+                })
+                .collect();
+            writers.into_iter().for_each(|w| w.join().unwrap());
+            let mut c = pool.get().unwrap();
+            let saved: Context = contexts::dsl::contexts
+                .filter(contexts::dsl::id.eq("ctx1"))
+                .schema_name(&schema)
+                .first(&mut c)
+                .unwrap();
+            if !(saved.override_.contains_key("fee")
+                && saved.override_.contains_key("limit"))
+            {
+                lost += 1;
+            }
+        }
+        println!("REAL CODE: key lost in {lost} of {rounds}");
+        assert_eq!(lost, 0);
+    }
 }
