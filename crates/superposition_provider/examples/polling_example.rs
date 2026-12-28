@@ -53,8 +53,14 @@ async fn main() {
     println!();
 
     let http_source = HttpDataSource::new(
-        SuperpositionOptions::new(endpoint, AuthMethod::Token(token), org_id, workspace)
-            .expect("valid Superposition options"),
+        SuperpositionOptions::new(
+            endpoint,
+            AuthMethod::Token(token),
+            org_id,
+            workspace,
+            30_000,
+        )
+        .expect("valid Superposition options"),
     );
 
     let provider = LocalResolutionProvider::new(

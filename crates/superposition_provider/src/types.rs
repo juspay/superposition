@@ -31,6 +31,7 @@ pub struct SuperpositionOptions {
     pub auth: AuthMethod,
     pub org_id: String,
     pub workspace_id: String,
+    pub request_timeout_milliseconds: u64,
 }
 
 impl SuperpositionOptions {
@@ -39,6 +40,7 @@ impl SuperpositionOptions {
         auth: AuthMethod,
         org_id: String,
         workspace_id: String,
+        request_timeout_milliseconds: u64,
     ) -> Result<Self> {
         if endpoint.trim().is_empty() {
             return Err(SuperpositionError::ConfigError(
@@ -76,11 +78,17 @@ impl SuperpositionOptions {
                 "workspace_id is required".to_string(),
             ));
         }
+        if request_timeout_milliseconds == 0 {
+            return Err(SuperpositionError::ConfigError(
+                "request_timeout_milliseconds must be positive".to_string(),
+            ));
+        }
         Ok(Self {
             endpoint,
             auth,
             org_id,
             workspace_id,
+            request_timeout_milliseconds,
         })
     }
 }
@@ -89,7 +97,14 @@ impl From<&SuperpositionOptions> for superposition_sdk::Config {
     fn from(options: &SuperpositionOptions) -> Self {
         let sdk_config = superposition_sdk::Config::builder()
             .endpoint_url(&options.endpoint)
-            .behavior_version_latest();
+            .behavior_version_latest()
+            .timeout_config(
+                aws_smithy_types::timeout::TimeoutConfig::builder()
+                    .operation_timeout(std::time::Duration::from_millis(
+                        options.request_timeout_milliseconds,
+                    ))
+                    .build(),
+            );
 
         let sdk_config = match &options.auth {
             AuthMethod::Token(token) => sdk_config

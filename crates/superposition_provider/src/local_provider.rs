@@ -73,7 +73,7 @@ impl LocalResolutionProvider {
         }))
     }
 
-    pub async fn init(&self, context: EvaluationContext) -> Result<()> {
+    pub async fn init(&self, mut context: EvaluationContext) -> Result<()> {
         // Single-shot: a provider is initialized once and then served. Re-initializing a live
         // provider would strand the running background task (it holds a strong Arc, so it would
         // poll forever), so it is refused. A fresh (NotReady) or previously-failed (Error)
@@ -81,10 +81,12 @@ impl LocalResolutionProvider {
         {
             let mut status = self.status.write().await;
             if matches!(*status, ProviderStatus::Ready | ProviderStatus::STALE) {
-                log::warn!(
-                    "LocalResolutionProvider already initialized; ignoring init(). \
-                     Providers are single-shot — build a new instance."
+                log::info!(
+                    "LocalResolutionProvider already initialized; only merging the context"
                 );
+                let mut global_context = self.global_context.write().await;
+                context.merge_missing(&global_context);
+                *global_context = context;
                 return Ok(());
             }
             *status = ProviderStatus::NotReady;
@@ -127,7 +129,7 @@ impl LocalResolutionProvider {
         }
         *self.config_checked_at.write().await = Some(Utc::now());
 
-        // Fetch experiments best-effort: try primary, else fallback
+        // Best-effort: a failure here is non-fatal
         let exp_data = if self.primary.supports_experiments() {
             match self.primary.fetch_active_experiments(None).await {
                 Ok(exp_resp) => exp_resp.into_data(),
@@ -142,20 +144,18 @@ impl LocalResolutionProvider {
                                 Ok(exp_resp) => exp_resp.into_data(),
                                 Err(fb_err) => {
                                     log::warn!(
-                                        "LocalResolutionProvider: fallback experiment fetch also failed: {}",
+                                        "LocalResolutionProvider: fallback experiment fetch also failed: {}; continuing without experiments",
                                         fb_err
                                     );
-                                    return Err(SuperpositionError::ConfigError(format!(
-                                        "Both primary and fallback experiment fetch failed. Primary: {}. Fallback: {}",
-                                        e, fb_err
-                                    )));
+                                    None
                                 }
                             }
                         }
                         _ => {
-                            return Err(SuperpositionError::ConfigError(format!(
-                                "Primary experiment fetch failed and no experiment-capable fallback configured: {e}",
-                            )));
+                            log::warn!(
+                                "LocalResolutionProvider: no experiment-capable fallback; continuing without experiments"
+                            );
+                            None
                         }
                     }
                 }

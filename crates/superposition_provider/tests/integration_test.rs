@@ -571,13 +571,15 @@ async fn run_provider_tests(org_id: &str, workspace_id: &str) {
         auth: AuthMethod::Token(TOKEN.to_string()),
         org_id: org_id.to_string(),
         workspace_id: workspace_id.to_string(),
+        request_timeout_milliseconds: 30_000,
     };
     // Wrong token and workspace: every call to the primary fails, forcing the fallback.
     let wrong_http_options = SuperpositionOptions {
         endpoint: ENDPOINT.to_string(),
         auth: AuthMethod::Token("12345678".to_string()),
         org_id: org_id.to_string(),
-        workspace_id: "workspace_id".to_string(),
+        workspace_id: "wrongworkspace".to_string(),
+        request_timeout_milliseconds: 30_000,
     };
 
     // Flow A: LocalResolutionProvider over HTTP, polling refresh (experiments supported).

@@ -32,6 +32,7 @@ mod tests {
             AuthMethod::Token("test-token".to_string()),
             "test-org".to_string(),
             "test-workspace".to_string(),
+            30_000,
         )
         .expect("valid Superposition options");
 
@@ -52,6 +53,7 @@ mod tests {
             AuthMethod::Token("test-token".to_string()),
             "test-org".to_string(),
             "test-workspace".to_string(),
+            30_000,
         )
         .expect("valid Superposition options");
 

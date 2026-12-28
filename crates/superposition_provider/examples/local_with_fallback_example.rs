@@ -18,6 +18,7 @@ async fn main() {
             AuthMethod::Token("token".to_string()),
             "localorg".to_string(),
             "dev".to_string(),
+            30_000,
         )
         .expect("valid Superposition options"),
     );

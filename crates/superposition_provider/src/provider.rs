@@ -33,6 +33,7 @@ impl SuperpositionProvider {
             AuthMethod::Token(provider_options.token),
             provider_options.org_id,
             provider_options.workspace_id,
+            30_000,
         )
         .expect("valid Superposition options");
         let cac_options = ConfigurationOptions::new(
