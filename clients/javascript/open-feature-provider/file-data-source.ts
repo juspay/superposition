@@ -9,7 +9,7 @@
 import * as fs from "fs";
 import * as path from "path";
 
-import { NativeResolver } from "superposition-bindings";
+import { MarkupFormat, NativeResolver } from "superposition-bindings";
 
 import { SuperpositionError } from "./errors";
 import {
@@ -28,7 +28,7 @@ interface Subscriber {
 }
 
 export class FileDataSource extends BaseDataSource {
-    private readonly fileFormat: "toml" | "json";
+    private readonly fileFormat: MarkupFormat;
     private readonly resolver: NativeResolver;
     private watcher: fs.FSWatcher | null = null;
     private readonly subscribers = new Set<Subscriber>();
@@ -38,9 +38,9 @@ export class FileDataSource extends BaseDataSource {
         super();
         const extension = path.extname(filePath).toLowerCase();
         if (extension === ".toml") {
-            this.fileFormat = "toml";
+            this.fileFormat = MarkupFormat.TOML;
         } else if (extension === ".json") {
-            this.fileFormat = "json";
+            this.fileFormat = MarkupFormat.JSON;
         } else {
             throw SuperpositionError.dataSourceError(
                 `Unsupported file extension: ${filePath}. Supported formats are 'json' and 'toml'.`,

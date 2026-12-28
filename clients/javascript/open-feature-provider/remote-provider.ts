@@ -72,23 +72,36 @@ export class SuperpositionAPIProvider
         excludePrefixFilter?: string[],
     ): Promise<Record<string, any>> {
         const [targetingKey, queryData] = this.mergeContexts(context);
-        const response = await this.requireClient().send(
-            new GetResolvedConfigWithIdentifierCommand({
-                workspace_id: this.options.workspaceId,
-                org_id: this.options.orgId,
-                context: queryData,
-                prefix: prefixFilter,
-                exclude_prefix: excludePrefixFilter,
-                identifier: targetingKey ?? "",
-            }),
-        );
+        const client = this.requireClient();
+        try {
+            const response = await client.send(
+                new GetResolvedConfigWithIdentifierCommand({
+                    workspace_id: this.options.workspaceId,
+                    org_id: this.options.orgId,
+                    context: queryData,
+                    prefix: prefixFilter,
+                    exclude_prefix: excludePrefixFilter,
+                    identifier: targetingKey ?? "",
+                }),
+                {
+                    abortSignal: AbortSignal.timeout(
+                        this.options.requestTimeoutMilliseconds,
+                    ),
+                },
+            );
 
-        const config = response.config;
-        if (config && typeof config === "object" && !Array.isArray(config)) {
-            return config as Record<string, any>;
+            const config = response.config;
+            if (config && typeof config === "object" && !Array.isArray(config)) {
+                return config as Record<string, any>;
+            }
+            // Wrap non-object responses so the type-coercion contract still has a map to look flags up in.
+            return { _value: config };
+        } catch (e) {
+            throw SuperpositionError.networkError(
+                `Failed to resolve config: ${e instanceof Error ? e.message : String(e)}`,
+                e,
+            );
         }
-        // Wrap non-object responses so the type-coercion contract still has a map to look flags up in.
-        return { _value: config };
     }
 
     async getApplicableVariants(
@@ -110,6 +123,11 @@ export class SuperpositionAPIProvider
                     prefix: prefixFilter,
                     exclude_prefix: excludePrefixFilter,
                 }),
+                {
+                    abortSignal: AbortSignal.timeout(
+                        this.options.requestTimeoutMilliseconds,
+                    ),
+                },
             );
             return (response.data ?? []).map((v: any) => v.id).filter(Boolean);
         } catch (e) {

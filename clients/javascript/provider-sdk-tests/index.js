@@ -540,13 +540,15 @@ async function runDemo(org_id, workspace_id) {
     auth: AuthMethod.token("12345678"),
     orgId: org_id,
     workspaceId: workspace_id,
+    requestTimeoutMilliseconds: 30_000,
   };
   // Wrong workspace: every call to the primary fails, forcing the file fallback.
   const wrongOptions = {
     endpoint: "http://localhost:8080",
     auth: AuthMethod.token("12345678"),
     orgId: org_id,
-    workspaceId: "workspace_id",
+    workspaceId: "wrongworkspace",
+    requestTimeoutMilliseconds: 30_000,
   };
 
   try {

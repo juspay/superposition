@@ -155,11 +155,9 @@ export class LocalResolutionProvider
             }
             this.configCheckedAt = new Date();
 
-            // Fetch initial experiments. A source that doesn't support experiments simply yields none
-            // (non-fatal). If the primary *does* support them, a fetch error requires an experiment-
-            // capable fallback (or init fails) — same shape as Rust.
+            // Best-effort: a failure here is non-fatal
             if (this.primarySource.supportsExperiments()) {
-                let experimentData: ExperimentData | null;
+                let experimentData: ExperimentData | null = null;
                 try {
                     const response =
                         await this.primarySource.fetchActiveExperiments(
@@ -171,21 +169,22 @@ export class LocalResolutionProvider
                         "LocalResolutionProvider: primary experiment fetch failed:",
                         primaryError,
                     );
-                    if (!this.fallbackSource?.supportsExperiments()) {
-                        throw SuperpositionError.configError(
-                            `Primary experiment fetch failed and no experiment-capable fallback configured: ${errorMessage(primaryError)}`,
-                        );
-                    }
-                    try {
-                        const response =
-                            await this.fallbackSource.fetchActiveExperiments(
-                                undefined,
+                    if (this.fallbackSource?.supportsExperiments()) {
+                        try {
+                            const response =
+                                await this.fallbackSource.fetchActiveExperiments(
+                                    undefined,
+                                );
+                            experimentData = response.getData();
+                        } catch (fallbackError) {
+                            console.warn(
+                                "LocalResolutionProvider: fallback experiment fetch also failed; continuing without experiments:",
+                                fallbackError,
                             );
-                        experimentData = response.getData();
-                    } catch (fallbackError) {
-                        throw SuperpositionError.configError(
-                            "Both primary and fallback experiment fetch failed. " +
-                                `Primary: ${errorMessage(primaryError)}. Fallback: ${errorMessage(fallbackError)}`,
+                        }
+                    } else {
+                        console.warn(
+                            "LocalResolutionProvider: no experiment-capable fallback; continuing without experiments",
                         );
                     }
                 }

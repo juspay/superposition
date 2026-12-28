@@ -12,6 +12,70 @@ export enum MarkupFormat {
     JSON = "JSON",
 }
 
+export interface Context {
+    id: string;
+    condition: Record<string, any>;
+    priority: number;
+    weight: number;
+    override_with_keys: string[];
+}
+
+export type DimensionType =
+    | { REGULAR: Record<string, never> }
+    | { LOCAL_COHORT: string }
+    | { REMOTE_COHORT: string };
+
+export interface DimensionInfo {
+    schema: Record<string, any>;
+    position: number;
+    dimension_type: DimensionType;
+    dependency_graph: Record<string, any>;
+    value_compute_function_name?: string;
+    description?: string;
+}
+
+export interface Config {
+    default_configs: Record<string, any>;
+    contexts: Context[];
+    overrides: Record<string, Record<string, any>>;
+    dimensions: Record<string, DimensionInfo>;
+}
+
+export interface Variant {
+    id: string;
+    variant_type: "CONTROL" | "EXPERIMENTAL";
+    context_id?: string;
+    override_id?: string;
+    overrides: Record<string, string>;
+}
+
+export interface FfiExperiment {
+    id: string;
+    context: Record<string, string>;
+    variants: Variant[];
+    traffic_percentage: number;
+    status: "CREATED" | "INPROGRESS" | "CONCLUDED" | "PAUSED" | "DISCARDED";
+}
+
+export interface Bucket {
+    variant_id: string;
+    experiment_id: string;
+}
+
+export interface FfiExperimentGroup {
+    id: string;
+    context: Record<string, string>;
+    traffic_percentage: number;
+    member_experiment_ids: string[];
+    group_type: "SYSTEM_GENERATED" | "USER_CREATED";
+    buckets: Bucket[];
+}
+
+export interface ExperimentConfig {
+    experiments: FfiExperiment[];
+    experiment_groups: FfiExperimentGroup[];
+}
+
 export interface ResolverLogger {
     debug(...args: unknown[]): void;
 }

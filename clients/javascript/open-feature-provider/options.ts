@@ -116,6 +116,8 @@ export interface SuperpositionOptions {
     orgId: string;
     /** Workspace ID for the configuration set. */
     workspaceId: string;
+    /** Timeout for each individual request, in milliseconds. */
+    requestTimeoutMilliseconds: number;
 }
 
 /**
@@ -141,6 +143,8 @@ export function validateOptions(options: SuperpositionOptions): void {
     }
     if (blank(options.orgId)) throw new Error("orgId is required");
     if (blank(options.workspaceId)) throw new Error("workspaceId is required");
+    if (!(options.requestTimeoutMilliseconds > 0))
+        throw new Error("requestTimeoutMilliseconds must be positive");
 }
 
 // ============================================================================
@@ -151,7 +155,7 @@ export function validateOptions(options: SuperpositionOptions): void {
 export interface PollingStrategy {
     readonly kind: "polling";
     /** How long a single refresh may take before it is abandoned. */
-    readonly timeoutMilliseconds: number;
+    readonly timeoutMilliseconds?: number;
     /** How often to poll. */
     readonly intervalMilliseconds: number;
 }
@@ -163,7 +167,7 @@ export interface PollingStrategy {
  */
 export interface OnDemandStrategy {
     readonly kind: "onDemand";
-    readonly timeoutMilliseconds: number;
+    readonly timeoutMilliseconds?: number;
     /** How long cached data stays fresh. */
     readonly ttlMilliseconds: number;
     /** Whether to serve stale data when a refresh fails. */
@@ -200,7 +204,7 @@ export type RefreshStrategy =
 export namespace RefreshStrategy {
     export function polling(
         intervalMilliseconds: number,
-        timeoutMilliseconds = 30_000,
+        timeoutMilliseconds?: number,
     ): PollingStrategy {
         return { kind: "polling", intervalMilliseconds, timeoutMilliseconds };
     }
@@ -208,7 +212,7 @@ export namespace RefreshStrategy {
     export function onDemand(
         ttlMilliseconds: number,
         useStaleOnError = true,
-        timeoutMilliseconds = 30_000,
+        timeoutMilliseconds?: number,
     ): OnDemandStrategy {
         return {
             kind: "onDemand",

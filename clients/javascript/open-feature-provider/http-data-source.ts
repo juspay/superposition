@@ -74,7 +74,12 @@ export class HttpDataSource extends BaseDataSource {
                     prefix: prefixFilter?.length ? prefixFilter : undefined,
                     exclude_prefix: excludePrefixFilter?.length ? excludePrefixFilter : undefined,
                     if_modified_since: ifModifiedSince,
-                })
+                }),
+                {
+                    abortSignal: AbortSignal.timeout(
+                        this.options.requestTimeoutMilliseconds,
+                    ),
+                },
             );
             return FetchResponse.data<ConfigData>({
                 fetchedAt: response.last_modified ?? new Date(),
@@ -108,7 +113,12 @@ export class HttpDataSource extends BaseDataSource {
                     exclude_prefix: excludePrefixFilter?.length ? excludePrefixFilter : undefined,
                     if_modified_since: ifModifiedSince,
                     dimension_match_strategy: dimensionMatchStrategy,
-                })
+                }),
+                {
+                    abortSignal: AbortSignal.timeout(
+                        this.options.requestTimeoutMilliseconds,
+                    ),
+                },
             );
             return FetchResponse.data<ExperimentData>({
                 fetchedAt: response.last_modified ?? new Date(),
