@@ -77,6 +77,8 @@ superposition_provider = "${VERSIONS.superposition}"`}
 
 ### Initialize and configure the Provider
 
+These examples poll the server every 60 seconds and evaluate flags in-process. For other refresh strategies, a fallback file, or a provider that calls the server on every evaluation, see the [provider docs](./providers/openfeature/overview).
+
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
       ```java title="App.java"
@@ -143,35 +145,41 @@ superposition_provider = "${VERSIONS.superposition}"`}
       ```
   </TabItem>
   <TabItem value="python" label="Python">
-      ```python title="configuration.py"
+      ```python title="main.py"
+      import asyncio
+
       from openfeature import api
-      from superposition_provider.provider import SuperpositionProvider
-      from superposition_provider.types import ExperimentationOptions, SuperpositionProviderOptions, PollingStrategy
+      from openfeature.evaluation_context import EvaluationContext
+      from superposition_provider import (
+          HttpDataSource,
+          LocalResolutionProvider,
+          PollingStrategy,
+          SuperpositionOptions,
+          TokenAuth,
+      )
 
-      config_options = SuperpositionProviderOptions(
-        endpoint="http://localhost:8080",
-        token="api-token",
-        org_id="localorg",
-        workspace_id="test",
-        refresh_strategy=PollingStrategy(
-            interval=5,  # Poll every 5 seconds
-            timeout=3    # Timeout after 3 seconds
-        ),
-        fallback_config=None,
-        evaluation_cache_options=None,
-        experimentation_options=ExperimentationOptions(
-            refresh_strategy=PollingStrategy(
-                interval=5,  # Poll every 5 seconds
-                timeout=3    # Timeout after 3 seconds
-            )
-        )
-    )
 
-    provider = SuperpositionProvider(provider_options=config_options)
-    # Initialize provider
-    await provider.initialize(context=ctx)
-    api.set_provider(provider)
-    ```
+      async def main():
+          options = SuperpositionOptions(
+              endpoint="http://localhost:8080",
+              auth=TokenAuth("api-token"),
+              org_id="localorg",
+              workspace_id="test",
+              request_timeout_milliseconds=10_000,
+          )
+
+          provider = LocalResolutionProvider(
+              primary_source=HttpDataSource(options),
+              refresh_strategy=PollingStrategy(interval_milliseconds=60_000),
+          )
+
+          # Initialize the provider first: set_provider does not do it for you
+          await provider.init()
+          api.set_provider(provider)
+
+
+      asyncio.run(main())
+      ```
   </TabItem>
   <TabItem value="javascript" label="JavaScript">
       ```js title="index.js"
@@ -234,7 +242,7 @@ superposition_provider = "${VERSIONS.superposition}"`}
 
 ### Evaluate Feature Flags
 
-Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client.
+Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client. Add this code to the end of `main` from the previous step.
 
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
@@ -268,25 +276,23 @@ Once the provider is initialized, you can evaluate feature flags and configurati
       ```
   </TabItem>
   <TabItem value="python" label="Python">
-      ```python title="configuration.py"
+      ```python title="main.py"
       client = api.get_client()
 
       ctx = EvaluationContext(
-        targeting_key="25",  # Using a targeting key for experiment variant decider
-        attributes={'d1': 'd1'}
+          targeting_key="user-123",  # used to pick experiment variants
+          attributes={"d1": "d1"},
       )
 
-      bool_val = client.get_boolean_details(
-          flag_key="bool",
-          default_value=True,
-          evaluation_context=ctx
-      )
-      # Note: If you want the whole config, you can directly use the provider itself
-      resp = provider.resolve_all_config_details({}, ctx)
-      print(f"Response for all config: {resp}")
+      # Evaluate a boolean flag
+      enabled = client.get_boolean_value("bool", False, ctx)
+      print("Feature enabled:", enabled)
 
-      print("Successfully resolved boolean flag details:", bool_val)
-    ```
+      # Evaluate & get the entire configuration
+      print("Full config:", provider.resolve_all_features(ctx))
+
+      await provider.close_provider()
+      ```
   </TabItem>
   <TabItem value="javascript" label="JavaScript">
       ```js title="index.js"
