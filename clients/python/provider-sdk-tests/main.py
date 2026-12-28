@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 import platform
 import traceback
 
@@ -324,12 +323,8 @@ async def run_provider_tests(label, provider, test_experiments=True, is_async=Fa
     print(f"Running on CPU architecture: {platform.machine()}")
 
     try:
-        # LocalResolutionProvider.initialize is async and must be awaited before
-        # resolving; SuperpositionAPIProvider.initialize is synchronous. Await only
-        # when the provider hands back an awaitable.
-        maybe = provider.initialize(EvaluationContext())
-        if inspect.isawaitable(maybe):
-            await maybe
+        if isinstance(provider, LocalResolutionProvider):
+            await provider.init(EvaluationContext())
         api.set_provider(provider)
         print("Provider initialized successfully\n")
 
@@ -427,13 +422,15 @@ async def run_demo(org_id: str, workspace_id: str):
         auth=TokenAuth("12345678"),
         org_id=org_id,
         workspace_id=workspace_id,
+        request_timeout_milliseconds=30_000,
     )
     # Wrong workspace: every call to the primary fails, forcing the file fallback.
     wrong_http_options = SuperpositionOptions(
         endpoint="http://localhost:8080",
         auth=TokenAuth("12345678"),
         org_id=org_id,
-        workspace_id="workspace_id",
+        workspace_id="wrongworkspace",
+        request_timeout_milliseconds=30_000,
     )
     polling = PollingStrategy(interval_milliseconds=5_000, timeout_milliseconds=3_000)
 

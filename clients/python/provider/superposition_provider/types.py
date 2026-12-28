@@ -50,6 +50,7 @@ class SuperpositionOptions:
     auth: AuthMethod
     org_id: str
     workspace_id: str
+    request_timeout_milliseconds: int
 
     def __post_init__(self):
         """Reject a blank endpoint, org, workspace, or auth credential at construction, so
@@ -71,6 +72,8 @@ class SuperpositionOptions:
             raise ValueError("org_id is required")
         if blank(self.workspace_id):
             raise ValueError("workspace_id is required")
+        if self.request_timeout_milliseconds <= 0:
+            raise ValueError("request_timeout_milliseconds must be positive")
 
 
 # ============================================================================

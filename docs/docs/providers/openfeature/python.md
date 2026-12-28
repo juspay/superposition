@@ -7,7 +7,7 @@ title: Python
 
 The Python provider is an OpenFeature-compatible provider for Superposition. It offers two provider variants:
 
-- **`LocalResolutionProvider`** — Fetches config from a data source (HTTP server), caches it locally, and evaluates flags in-process. Supports polling and on-demand refresh strategies. This is the **recommended provider** for most use cases.
+- **`LocalResolutionProvider`** — Fetches config from a data source (HTTP server or local file), caches it locally, and evaluates flags in-process. Supports polling, on-demand, file-watch and manual refresh strategies. This is the **recommended provider** for most use cases.
 - **`SuperpositionAPIProvider`** — A stateless remote provider that makes an HTTP API call to the Superposition server on every evaluation. No local caching — useful for serverless or low-traffic scenarios.
 
 **PyPI:** [`superposition-provider`](https://pypi.org/project/superposition-provider/)
@@ -28,14 +28,15 @@ This is the most common usage — the provider connects to a Superposition serve
 
 ```python
 import asyncio
+
 from openfeature import api
 from openfeature.evaluation_context import EvaluationContext
 from superposition_provider import (
-    LocalResolutionProvider,
     HttpDataSource,
-    SuperpositionOptions,
+    LocalResolutionProvider,
     PollingStrategy,
-    RefreshStrategy,
+    SuperpositionOptions,
+    TokenAuth,
 )
 
 
@@ -43,35 +44,32 @@ async def main():
     # 1. Create an HTTP data source pointing to your Superposition server
     http_source = HttpDataSource(SuperpositionOptions(
         endpoint="http://localhost:8080",
-        token="your-api-token",
+        auth=TokenAuth("your-api-token"),
         org_id="localorg",
         workspace_id="test",
+        request_timeout_milliseconds=10_000,
     ))
 
     # 2. Create the provider with a polling refresh strategy
     provider = LocalResolutionProvider(
-        data_source=http_source,
-        fallback_source=None,  # no fallback data source
-        refresh_strategy=RefreshStrategy.Polling(PollingStrategy(
-            interval=60,   # seconds between polls
-            timeout=30,    # HTTP request timeout in seconds
-        )),
+        primary_source=http_source,
+        refresh_strategy=PollingStrategy(interval_milliseconds=60_000),
     )
 
-    # 3. Set up evaluation context (dimensions + targeting key)
+    # 3. Initialize the provider (fetches the initial config, starts polling).
+    #    This must happen before set_provider.
+    await provider.init(EvaluationContext())
+
+    # 4. Register with OpenFeature
+    api.set_provider(provider)
+    client = api.get_client()
+
+    # 5. Evaluate feature flags
     ctx = EvaluationContext(
         targeting_key="user-42",
         attributes={"city": "Berlin", "os": "android"},
     )
 
-    # 4. Initialize the provider (async — starts polling, fetches initial config)
-    await provider.initialize(context=ctx)
-
-    # 5. Register with OpenFeature
-    api.set_provider(provider)
-    client = api.get_client()
-
-    # 6. Evaluate feature flags
     string_val = client.get_string_details("currency", "USD", ctx)
     print(f"currency = {string_val.value}")
 
@@ -81,11 +79,8 @@ async def main():
     bool_val = client.get_boolean_details("dark_mode", False, ctx)
     print(f"dark_mode = {bool_val.value}")
 
-    float_val = client.get_float_details("discount_rate", 0.0, ctx)
-    print(f"discount_rate = {float_val.value}")
-
-    # 7. Cleanup — stops polling, releases resources
-    await provider.shutdown()
+    # 6. Cleanup: stops polling, releases resources
+    await provider.close_provider()
 
 
 if __name__ == "__main__":
@@ -98,140 +93,126 @@ if __name__ == "__main__":
 
 Connection options shared by `HttpDataSource` and `SuperpositionAPIProvider`:
 
-| Field          | Type  | Required | Description                   |
-| -------------- | ----- | -------- | ----------------------------- |
-| `endpoint`     | `str` | Yes      | Superposition server URL      |
-| `token`        | `str` | Yes      | Authentication token (bearer) |
-| `org_id`       | `str` | Yes      | Organisation ID               |
-| `workspace_id` | `str` | Yes      | Workspace ID                  |
+| Field                          | Type                       | Required | Description                                       |
+| ------------------------------ | -------------------------- | -------- | ------------------------------------------------- |
+| `endpoint`                     | `str`                      | Yes      | Superposition server URL                          |
+| `auth`                         | `TokenAuth` or `BasicAuth` | Yes      | Bearer token, or username and password            |
+| `org_id`                       | `str`                      | Yes      | Organisation ID                                   |
+| `workspace_id`                 | `str`                      | Yes      | Workspace ID                                      |
+| `request_timeout_milliseconds` | `int`                      | Yes      | Limit for each server call. Must be positive      |
 
 ```python
 options = SuperpositionOptions(
     endpoint="http://localhost:8080",
-    token="your-api-token",
+    auth=TokenAuth("your-api-token"),  # or BasicAuth("username", "password")
     org_id="localorg",
     workspace_id="test",
+    request_timeout_milliseconds=10_000,
 )
 ```
 
 ### Refresh Strategies
 
-```python
-# Polling — periodically fetches updates from the server
-RefreshStrategy.Polling(PollingStrategy(
-    interval=60,   # seconds between polls (default: 60)
-    timeout=30,    # HTTP request timeout in seconds (default: 30)
-))
-
-# On-Demand — fetches on first access, then caches with a TTL
-RefreshStrategy.OnDemand(OnDemandStrategy(
-    ttl=300,                 # cache TTL in seconds (default: 300)
-    use_stale_on_error=True, # serve stale data on fetch error (default: True)
-    timeout=30,              # HTTP timeout in seconds (default: 30)
-))
-```
-
-### `ExperimentationOptions`
-
-| Field              | Type                               | Required | Description                        |
-| ------------------ | ---------------------------------- | -------- | ---------------------------------- |
-| `refresh_strategy` | `RefreshStrategy`                  | Yes      | How experiment data is refreshed   |
-| `evaluation_cache` | `Optional[EvaluationCacheOptions]` | No       | Cache for experiment evaluations   |
-| `default_toss`     | `Optional[int]`                    | No       | Default toss value for experiments |
+All durations are in milliseconds. If you don't pass a strategy, the provider uses OnDemand with a 5 minute TTL and a 30 second timeout.
 
 ```python
-exp_options = ExperimentationOptions(
-    refresh_strategy=RefreshStrategy.Polling(PollingStrategy(
-        interval=5,
-        timeout=3,
-    )),
-    evaluation_cache=EvaluationCacheOptions(ttl=300, size=1000),
-    default_toss=50,
+# Polling: refreshes in the background
+PollingStrategy(
+    interval_milliseconds=60_000,
+    timeout_milliseconds=30_000,  # optional
 )
+
+# OnDemand: refreshes during an evaluation once the TTL has passed
+OnDemandStrategy(
+    ttl_milliseconds=300_000,
+    use_stale_on_error=True,     # serve cached data if a refresh fails (default: True)
+    timeout_milliseconds=2_000,  # optional
+)
+
+# Watch: refreshes when the file changes (FileDataSource only)
+WatchStrategy(debounce_ms=500)
+
+# Manual: refreshes only when you call `await provider.refresh()`
+ManualStrategy()
 ```
 
-### `EvaluationCacheOptions`
+:::note
+OnDemand only refreshes on async calls, such as `client.get_string_details_async(...)`. Synchronous calls always use the cached data.
+:::
 
-| Field  | Type            | Default | Description                     |
-| ------ | --------------- | ------- | ------------------------------- |
-| `ttl`  | `Optional[int]` | `60`    | Cache time-to-live in seconds   |
-| `size` | `Optional[int]` | `500`   | Maximum number of cache entries |
+### Timeouts
+
+| Setting | Limits | Required |
+| ------- | ------ | -------- |
+| `request_timeout_milliseconds` | One server call, including retries. Also applies during initialization | Yes, there is no default |
+| `timeout_milliseconds` (Polling and OnDemand) | One whole refresh, config and experiments together | No, leaving it out means no limit |
+
+During a refresh, whichever is shorter ends it.
 
 ## Provider Variants
 
 ### 1. `LocalResolutionProvider` (Recommended)
 
-Fetches config from a pluggable data source (HTTP), caches locally, and evaluates flags in-process. Accepts an optional fallback data source.
+Fetches config from a data source, caches it locally, and evaluates flags in-process. Accepts an optional fallback data source.
 
 ```python
-from superposition_provider import (
-    LocalResolutionProvider,
-    HttpDataSource,
-    SuperpositionOptions,
-    PollingStrategy,
-    RefreshStrategy,
-    ExperimentationOptions,
-    EvaluationCacheOptions,
-)
 from openfeature.evaluation_context import EvaluationContext
-
-http_source = HttpDataSource(SuperpositionOptions(
-    endpoint="http://localhost:8080",
-    token="token",
-    org_id="localorg",
-    workspace_id="dev",
-))
+from superposition_provider import (
+    FileDataSource,
+    HttpDataSource,
+    LocalResolutionProvider,
+    PollingStrategy,
+    SuperpositionOptions,
+    TokenAuth,
+)
 
 provider = LocalResolutionProvider(
-    data_source=http_source,
-    fallback_source=None,
-    refresh_strategy=RefreshStrategy.Polling(PollingStrategy(interval=30, timeout=10)),
-    experimentation_options=ExperimentationOptions(
-        refresh_strategy=RefreshStrategy.Polling(PollingStrategy(interval=5, timeout=3)),
-        evaluation_cache=EvaluationCacheOptions(ttl=300, size=1000),
-        default_toss=50,
-    ),
+    primary_source=HttpDataSource(SuperpositionOptions(
+        endpoint="http://localhost:8080",
+        auth=TokenAuth("token"),
+        org_id="localorg",
+        workspace_id="dev",
+        request_timeout_milliseconds=10_000,
+    )),
+    fallback_source=FileDataSource("config.toml"),  # optional
+    refresh_strategy=PollingStrategy(interval_milliseconds=30_000),
 )
+await provider.init(EvaluationContext())
 
-# Initialize the provider (fetches initial config)
-await provider.initialize(context=EvaluationContext())
-
-# Resolve all config values at once
 ctx = EvaluationContext(
     targeting_key="user-1234",
     attributes={"city": "Berlin", "os": "android"},
 )
-all_config = provider.resolve_all_config_details({}, ctx)
-print(f"All config: {all_config}")
 
-# Cleanup
-await provider.shutdown()
+# Resolve all features at once
+all_features = provider.resolve_all_features(ctx)
+
+# Get the applicable experiment variant IDs
+variants = await provider.get_applicable_variants(ctx)
+
+await provider.close_provider()
 ```
-
-**Key capabilities:**
-
-- **Pluggable data sources** — use `HttpDataSource` for server-backed resolution
-- **Optional fallback** — provide a secondary data source that is used when the primary source fails
-- **Async lifecycle** — `initialize()` and `shutdown()` are async, supporting non-blocking I/O
 
 ### 2. `SuperpositionAPIProvider` (Remote / Stateless)
 
-A stateless provider that calls the Superposition server on every evaluation. No local caching — each flag evaluation makes an HTTP request. Best for serverless, low-traffic, or scenarios where you always want the latest config.
+A stateless provider that calls the Superposition server on every evaluation. There is no local cache. Best for serverless, low-traffic, or scenarios where you always want the latest config.
 
 ```python
 from openfeature import api
 from openfeature.evaluation_context import EvaluationContext
-from superposition_provider import SuperpositionAPIProvider, SuperpositionOptions
+from superposition_provider import (
+    SuperpositionAPIProvider,
+    SuperpositionOptions,
+    TokenAuth,
+)
 
 provider = SuperpositionAPIProvider(SuperpositionOptions(
     endpoint="http://localhost:8080",
-    token="token",
+    auth=TokenAuth("token"),
     org_id="localorg",
     workspace_id="dev",
+    request_timeout_milliseconds=10_000,
 ))
-
-# Initialize and register with OpenFeature
-await provider.initialize(context=EvaluationContext())
 api.set_provider(provider)
 client = api.get_client()
 
@@ -240,41 +221,47 @@ ctx = EvaluationContext(
     attributes={"city": "Berlin"},
 )
 
-currency = client.get_string_details("currency", "USD", ctx)
+currency = await client.get_string_details_async("currency", "USD", ctx)
 print(f"currency = {currency.value}")
 ```
 
-## Provider Lifecycle
+:::note
+This provider only supports the async methods. Synchronous evaluation is not implemented.
+:::
 
-```python
-# Create
-provider = LocalResolutionProvider(
-    data_source=http_source,
-    fallback_source=None,
-    refresh_strategy=RefreshStrategy.Polling(PollingStrategy(interval=60, timeout=30)),
-)
+## Initialization and Shutdown
 
-# Initialize (async — starts polling, fetches initial config)
-await provider.initialize(context=ctx)
+OpenFeature's Python SDK calls providers synchronously, so it cannot wait for `LocalResolutionProvider` to fetch its config. Do both steps yourself:
 
-# Register with OpenFeature
-api.set_provider(provider)
-client = api.get_client()
+| Step | Call | If you skip it |
+| ---- | ---- | -------------- |
+| Start | `await provider.init(context)`, **before** `api.set_provider(provider)` | OpenFeature reports the status as `ERROR`, and every flag returns its default value |
+| Stop | `await provider.close_provider()` | Background refreshes keep running until `api.shutdown()` is called or the event loop stops |
 
-# ... evaluate flags ...
+- The context passed to `init` is optional and applies to every evaluation. `api.set_provider` merges OpenFeature's global context over it, and a context passed to an evaluation overrides both.
+- If you call the provider directly, for example `provider.resolve_all_features(ctx)`, it uses OpenFeature's global context as it was when `set_provider` ran. Set it before that with `api.set_evaluation_context(...)`.
+- `init` raises an exception if initialization fails. You can call it again on the same provider to retry.
+- `api.shutdown()` also stops the provider, but it cannot wait. Inside a running event loop, it stops refreshes immediately and closes the data sources in the background. Prefer `close_provider` when your program is about to exit.
+- Don't call `provider.initialize()` or `provider.shutdown()` yourself. They exist for OpenFeature to call.
 
-# Shutdown (stops polling, releases resources)
-await provider.shutdown()
-```
+`SuperpositionAPIProvider` fetches nothing at startup, so it needs neither step. Pass it straight to `api.set_provider(provider)`.
+
+## Startup and Fallback
+
+- **Config is required.** If the primary source fails, the fallback is tried. If neither returns config, initialization fails.
+- **Experiments are best-effort.** If they cannot be fetched, the provider logs a warning and starts without them, so flags resolve from config only. They are tried again on the next refresh: the next poll, or the first evaluation after the TTL with OnDemand.
+- **The fallback is only used during initialization.** Later refreshes use the primary source only. If one fails, the provider keeps the last good data and its status becomes `STALE` until a refresh succeeds.
+- With OnDemand, the evaluation that triggers a refresh waits for it. If the server may be slow or unreachable, set a short strategy timeout or use Polling, which refreshes in the background.
+- File sources do not support experiments. Use the `Watch` strategy to reload a file when it changes.
 
 ### Provider Status
 
-| Status       | Meaning                                    |
-| ------------ | ------------------------------------------ |
-| `NOT_READY`  | Provider created but not yet initialized   |
-| `READY`      | Provider initialized and ready for use     |
-| `ERROR`      | Initialization failed                      |
-| `FATAL`      | Unrecoverable error during shutdown        |
+| Status      | Meaning                                                    |
+| ----------- | ---------------------------------------------------------- |
+| `NOT_READY` | Not initialized yet, or already shut down                  |
+| `READY`     | Initialized and ready for use                              |
+| `STALE`     | The last refresh failed, so cached data is being served    |
+| `ERROR`     | Initialization failed                                      |
 
 ## Evaluation Context
 
@@ -304,34 +291,14 @@ ctx = EvaluationContext(
 | `get_string_details`         | `FlagResolutionDetails[str]`   | String flag evaluation  |
 | `get_integer_details`        | `FlagResolutionDetails[int]`   | Integer flag evaluation |
 | `get_float_details`          | `FlagResolutionDetails[float]` | Float flag evaluation   |
-| `resolve_object_details`     | `FlagResolutionDetails[Any]`   | Object/JSON evaluation  |
+| `get_object_details`         | `FlagResolutionDetails[Any]`   | Object/JSON evaluation  |
 
-The `LocalResolutionProvider` also supports resolving all features:
+Each method also has an async version, such as `get_string_details_async`.
 
-```python
-# Resolve all config values at once
-all_config = provider.resolve_all_config_details({}, ctx)
-```
-
-:::tip
-Use `provider.resolve_all_config_details({}, ctx)` to get the entire resolved configuration in one call. This bypasses the OpenFeature client and calls the provider directly.
-:::
-
-## Error Handling
-
-The provider handles errors gracefully:
-
-- If the server is unreachable during initialization, the provider status is set to `ERROR`
-- If a fallback data source is provided, it will be used when the primary source fails
-- Flag evaluation returns the `default_value` when a flag is not found
+Both providers can also resolve every feature in one call. This calls the provider directly, bypassing the OpenFeature client:
 
 ```python
-try:
-    await provider.initialize(context=ctx)
-except Exception as e:
-    print(f"Failed to initialize: {e}")
-    # Provider status will be ERROR
-    # If fallback_source was provided, it will be used
+all_features = await provider.resolve_all_features_async(ctx)
 ```
 
 ## Dependencies
@@ -339,8 +306,8 @@ except Exception as e:
 The Python provider depends on:
 
 - [`openfeature-sdk`](https://pypi.org/project/openfeature-sdk/) — OpenFeature Python SDK
-- `superposition_py_sdk` — Smithy-generated client for Superposition API
-- `superposition_py_cac_client` — Native FFI bindings (via Rust) for local config resolution
+- `superposition_sdk` — Smithy-generated client for Superposition API (bundled)
+- `superposition_bindings` — Native FFI bindings (via Rust) for local config resolution (bundled)
 
 ## Full Example
 

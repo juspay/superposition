@@ -39,6 +39,7 @@ async def main():
         auth=TokenAuth("token"),
         org_id="localorg",
         workspace_id="dev",
+        request_timeout_milliseconds=30_000,
     )
 
     # Create a provider with both HTTP (primary) and file (fallback) sources
@@ -49,7 +50,7 @@ async def main():
     )
 
     # Initialize the provider
-    await provider.initialize(EvaluationContext())
+    await provider.init(EvaluationContext())
 
     # Create an evaluation context
     context = EvaluationContext(
@@ -77,7 +78,7 @@ async def main():
     except KeyboardInterrupt:
         logger.info("\nShutting down...")
     finally:
-        await provider.shutdown()
+        await provider.close_provider()
         logger.info("Provider shutdown complete")
 
 

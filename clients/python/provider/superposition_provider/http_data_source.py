@@ -4,6 +4,7 @@ HTTP data source for fetching configuration and experiment data from Superpositi
 Communicates with the Superposition service via HTTP using the SDK client.
 """
 
+import asyncio
 import logging
 from datetime import datetime
 from typing import Dict, List, Optional, Any
@@ -110,15 +111,18 @@ class HttpDataSource(SuperpositionDataSource):
         """
         try:
             context = {k: Document(v) for k, v in context.items()} if context else None
-            response = await self.client.get_config(
-                input=GetConfigInput(
-                    workspace_id=self.options.workspace_id,
-                    org_id=self.options.org_id,
-                    context=context,
-                    prefix=prefix_filter or None,
-                    exclude_prefix=exclude_prefix_filter or None,
-                    if_modified_since=if_modified_since,
-                )
+            response = await asyncio.wait_for(
+                self.client.get_config(
+                    input=GetConfigInput(
+                        workspace_id=self.options.workspace_id,
+                        org_id=self.options.org_id,
+                        context=context,
+                        prefix=prefix_filter or None,
+                        exclude_prefix=exclude_prefix_filter or None,
+                        if_modified_since=if_modified_since,
+                    )
+                ),
+                timeout=self.options.request_timeout_milliseconds / 1000,
             )
             return FetchResponse.data(ConfigData(
                 fetched_at=response.last_modified,
@@ -140,16 +144,19 @@ class HttpDataSource(SuperpositionDataSource):
         """Fetch resolved experiment filtered by context and prefixes."""
         try:
             context = {k: Document(v) for k, v in context.items()} if context else None
-            response = await self.client.get_experiment_config(
-                input=GetExperimentConfigInput(
-                    workspace_id=self.options.workspace_id,
-                    org_id=self.options.org_id,
-                    context=context,
-                    prefix=prefix_filter or None,
-                    exclude_prefix=exclude_prefix_filter or None,
-                    if_modified_since=if_modified_since,
-                    dimension_match_strategy=dimension_match_strategy,
-                )
+            response = await asyncio.wait_for(
+                self.client.get_experiment_config(
+                    input=GetExperimentConfigInput(
+                        workspace_id=self.options.workspace_id,
+                        org_id=self.options.org_id,
+                        context=context,
+                        prefix=prefix_filter or None,
+                        exclude_prefix=exclude_prefix_filter or None,
+                        if_modified_since=if_modified_since,
+                        dimension_match_strategy=dimension_match_strategy,
+                    )
+                ),
+                timeout=self.options.request_timeout_milliseconds / 1000,
             )
             return FetchResponse.data(ExperimentData(
                 fetched_at=response.last_modified,

@@ -85,26 +85,29 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
 
         # Background task for refresh strategy
         self._background_task: Optional[asyncio.Task] = None
+        # The event loop only keeps weak references to tasks.
+        self._closing_task: Optional[asyncio.Task] = None
 
         # Single-flight: concurrent refresh() callers (e.g. a burst of on-demand evaluations after the
         # TTL expires) share ONE in-flight refresh instead of each launching its own. Without this, N
         # callers cause N redundant re-fetches — an N× load spike on the service.
         self._in_flight_refresh: Optional[asyncio.Future] = None
 
-    async def initialize(self, context: EvaluationContext):
-        """Initialize the provider.
+    async def init(self, context: Optional[EvaluationContext] = None) -> None:
+        """Initialize the provider. Await this before ``api.set_provider(provider)``.
 
         Fetches initial config and experiments, starts refresh strategy.
 
         Args:
-            context: Global evaluation context.
+            context: Default context for every evaluation. OpenFeature's global context is merged
+                over it by ``set_provider``.
         """
         # Single-shot: a provider is initialized once and then served. Re-initializing a live
         # provider would overwrite the background-task handle, orphaning the running polling/watch
         # loop, so it is refused. A fresh or previously-failed provider proceeds.
         if self.status in (ProviderStatus.READY, ProviderStatus.STALE):
             logger.warning(
-                "LocalResolutionProvider already initialized; ignoring initialize(). "
+                "LocalResolutionProvider already initialized; ignoring init(). "
                 "Providers are single-shot — build a new instance."
             )
             return
@@ -143,29 +146,30 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
                 self._update_config_ffi_cache()
             self.config_checked_at = datetime.now(timezone.utc)
 
-            # Fetch initial experiments. A source that doesn't support experiments simply yields none
-            # (non-fatal). If the primary *does* support them, a fetch error requires an experiment-
-            # capable fallback (or init fails) — same shape as Rust.
+            # Best-effort: a failure here is non-fatal
             if self.primary_source.supports_experiments():
+                experiment_data = None
                 try:
                     response = await self.primary_source.fetch_active_experiments(None)
                     experiment_data = response.get_data()
                     logger.info("LocalResolutionProvider: fetched experiments from primary source")
                 except Exception as primary_err:
                     logger.warning(f"LocalResolutionProvider: primary experiment fetch failed: {primary_err}")
-                    if self.fallback_source is None or not self.fallback_source.supports_experiments():
-                        raise SuperpositionError.config_error(
-                            f"Primary experiment fetch failed and no experiment-capable fallback configured: {primary_err}"
-                        ) from primary_err
-                    try:
-                        response = await self.fallback_source.fetch_active_experiments(None)
-                        experiment_data = response.get_data()
-                        logger.info("LocalResolutionProvider: fetched experiments from fallback source")
-                    except Exception as fallback_err:
-                        raise SuperpositionError.config_error(
-                            f"Both primary and fallback experiment fetch failed. "
-                            f"Primary: {primary_err}. Fallback: {fallback_err}"
-                        ) from fallback_err
+                    if self.fallback_source is not None and self.fallback_source.supports_experiments():
+                        try:
+                            response = await self.fallback_source.fetch_active_experiments(None)
+                            experiment_data = response.get_data()
+                            logger.info("LocalResolutionProvider: fetched experiments from fallback source")
+                        except Exception as fallback_err:
+                            logger.warning(
+                                "LocalResolutionProvider: fallback experiment fetch also failed "
+                                f"({fallback_err}); continuing without experiments"
+                            )
+                    else:
+                        logger.warning(
+                            "LocalResolutionProvider: no experiment-capable fallback; "
+                            "continuing without experiments"
+                        )
                 if experiment_data is not None:
                     self.cached_experiments = experiment_data
                     self._update_exp_ffi_cache()
@@ -181,19 +185,60 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
             self.status = ProviderStatus.ERROR
             raise
 
-    async def shutdown(self):
-        """Shutdown the provider and stop all background tasks."""
-        logger.info("Shutting down LocalResolutionProvider...")
+    def initialize(self, evaluation_context: EvaluationContext) -> None:
+        """Called by OpenFeature from ``set_provider``, which cannot await. Use :meth:`init`.
 
-        # Cancel background tasks
-        if self._background_task:
-            self._background_task.cancel()
+        Raises:
+            SuperpositionError: if :meth:`init` has not completed.
+        """
+        if self.status not in (ProviderStatus.READY, ProviderStatus.STALE):
+            raise SuperpositionError.provider_error(
+                "LocalResolutionProvider is not initialized: "
+                "call `await provider.init(context)` before `api.set_provider(provider)`"
+            )
+        self.global_context = self.global_context.merge(evaluation_context)
+
+    async def close_provider(self) -> None:
+        """Stop all background tasks and close the data sources."""
+        logger.info("Shutting down LocalResolutionProvider...")
+        background_task = self._background_task
+        self._stop()
+        if background_task:
             try:
-                await self._background_task
+                await background_task
             except asyncio.CancelledError:
                 pass
+        await self._close_sources()
+        logger.info("LocalResolutionProvider shutdown completed")
 
-        # Close data sources
+    def shutdown(self) -> None:
+        """Called by OpenFeature, which cannot await. Use :meth:`close_provider`.
+
+        Stops background tasks immediately. Inside a running event loop the data sources are closed
+        by a task on that loop, otherwise before returning.
+        """
+        self._stop()
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            asyncio.run(self._close_sources())
+        else:
+            self._closing_task = loop.create_task(self._close_sources())
+
+    def _stop(self) -> None:
+        if self._background_task:
+            self._background_task.cancel()
+            self._background_task = None
+
+        self.cached_config = None
+        self.cached_experiments = None
+        self.ffi_cache = None
+        self.config_checked_at = None
+        self.experiments_checked_at = None
+        self.global_context = EvaluationContext()
+        self.status = ProviderStatus.NOT_READY
+
+    async def _close_sources(self) -> None:
         try:
             await self.primary_source.close()
         except Exception as e:
@@ -204,17 +249,6 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
                 await self.fallback_source.close()
             except Exception as e:
                 logger.warning(f"Error closing fallback data source: {e}")
-
-        # Clear caches
-        self.cached_config = None
-        self.cached_experiments = None
-        self.ffi_cache = None
-        self.config_checked_at = None
-        self.experiments_checked_at = None
-        self.global_context = EvaluationContext()
-
-        self.status = ProviderStatus.NOT_READY
-        logger.info("LocalResolutionProvider shutdown completed")
 
     def get_metadata(self) -> Metadata:
         """Get provider metadata."""
@@ -865,4 +899,4 @@ class LocalResolutionProvider(AbstractProvider, AllFeatureProvider, FeatureExper
 
     async def close(self) -> None:
         """Stop watching and clean up resources."""
-        return await self.shutdown()
+        await self.close_provider()

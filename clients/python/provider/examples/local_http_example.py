@@ -28,6 +28,7 @@ async def main():
         auth=TokenAuth("token"),
         org_id="localorg",
         workspace_id="dev",
+        request_timeout_milliseconds=30_000,
     )
 
     logger.info("Creating HTTP-based provider with polling strategy...")
@@ -39,7 +40,7 @@ async def main():
     )
 
     # Initialize the provider
-    await provider.initialize(EvaluationContext())
+    await provider.init(EvaluationContext())
 
     # Create an evaluation context with targeting key and dimensions
     context = EvaluationContext(
@@ -60,7 +61,7 @@ async def main():
     logger.info(f"Applicable variants: {variants}")
 
     # Shutdown
-    await provider.shutdown()
+    await provider.close_provider()
     logger.info("Provider shutdown complete")
 
 

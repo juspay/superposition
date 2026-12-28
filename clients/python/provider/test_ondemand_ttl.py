@@ -83,7 +83,7 @@ def _provider(ttl_ms: int):
 def test_an_unchanged_config_is_not_refetched_within_the_ttl():
     async def run():
         source, provider = _provider(60_000)
-        await provider.initialize(EvaluationContext())
+        await provider.init(EvaluationContext())
         after_init = source.fetches
 
         for _ in range(5):
@@ -93,7 +93,7 @@ def test_an_unchanged_config_is_not_refetched_within_the_ttl():
             f"evaluations inside the TTL hit the source {source.fetches - after_init} times; "
             "however old the config is, they should hit it zero times"
         )
-        await provider.shutdown()
+        await provider.close_provider()
 
     asyncio.run(run())
 
@@ -101,7 +101,7 @@ def test_an_unchanged_config_is_not_refetched_within_the_ttl():
 def test_the_ttl_still_expires_and_a_304_restarts_it():
     async def run():
         source, provider = _provider(100)
-        await provider.initialize(EvaluationContext())
+        await provider.init(EvaluationContext())
         after_init = source.fetches
 
         # Inside the TTL: free.
@@ -122,7 +122,7 @@ def test_the_ttl_still_expires_and_a_304_restarts_it():
         flags = await provider.resolve_all_features_async(EvaluationContext())
         assert flags["currency"] == "Rupee"
 
-        await provider.shutdown()
+        await provider.close_provider()
 
     asyncio.run(run())
 

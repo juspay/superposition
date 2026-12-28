@@ -33,7 +33,7 @@ async def main():
     )
 
     # Initialize the provider
-    await provider.initialize(EvaluationContext())
+    await provider.init(EvaluationContext())
 
     # Create an evaluation context
     context = EvaluationContext(
@@ -54,7 +54,7 @@ async def main():
     logger.info(f"Timeout: {timeout.value}, Currency: {currency.value}")
 
     # Shutdown
-    await provider.shutdown()
+    await provider.close_provider()
     logger.info("Provider shutdown complete")
 
 

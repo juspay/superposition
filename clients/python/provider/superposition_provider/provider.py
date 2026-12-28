@@ -36,7 +36,8 @@ class SuperpositionProvider(AbstractProvider):
                         endpoint=self.options.endpoint,
                         auth=TokenAuth(self.options.token),
                         org_id=self.options.org_id,
-                        workspace_id=self.options.workspace_id
+                        workspace_id=self.options.workspace_id,
+                        request_timeout_milliseconds=30_000,
                     ),
                     cac_options=ConfigurationOptions(
                         refresh_strategy=self.options.refresh_strategy,

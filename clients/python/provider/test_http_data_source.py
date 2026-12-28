@@ -57,6 +57,7 @@ def _fetch_config(server):
             auth=TokenAuth("test-token"),
             org_id="test-org",
             workspace_id="test-workspace",
+            request_timeout_milliseconds=30_000,
         ))
         return await source.fetch_config(None)
 

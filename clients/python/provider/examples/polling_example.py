@@ -66,6 +66,7 @@ async def main():
         auth=TokenAuth(token),
         org_id=org_id,
         workspace_id=workspace,
+        request_timeout_milliseconds=30_000,
     )
 
     # Create provider with polling strategy
@@ -79,7 +80,7 @@ async def main():
     )
 
     # Initialize
-    await provider.initialize(EvaluationContext())
+    await provider.init(EvaluationContext())
     logger.info("Provider initialized.\n")
 
     # Create evaluation context
@@ -123,7 +124,7 @@ async def main():
     except KeyboardInterrupt:
         logger.info("\n\nShutting down as requested...")
     finally:
-        await provider.shutdown()
+        await provider.close_provider()
         logger.info("Cleanup complete. Goodbye!")
 
 

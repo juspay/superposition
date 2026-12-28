@@ -5,6 +5,7 @@ Uses the Superposition SDK directly for every flag evaluation,
 with no local state or caching.
 """
 
+import asyncio
 import logging
 from typing import Dict, List, Optional, Any, Tuple, Union, Sequence, Mapping
 
@@ -55,7 +56,7 @@ class SuperpositionAPIProvider(AbstractProvider, AllFeatureProvider, FeatureExpe
         sdk_config = SdkConfig(
             endpoint_uri=self.options.endpoint,
             http_auth_scheme_resolver=resolver,
-            http_auth_schemes=schemes
+            http_auth_schemes=schemes,
         )
 
         # Create Superposition client
@@ -159,15 +160,18 @@ class SuperpositionAPIProvider(AbstractProvider, AllFeatureProvider, FeatureExpe
         targeting_key, merged_context = self._get_merged_context(context)
 
         try:
-            response = await self._require_client().applicable_variants(
-                input=ApplicableVariantsInput(
-                    workspace_id=self.options.workspace_id,
-                    org_id=self.options.org_id,
-                    identifier=targeting_key or "",
-                    context=merged_context,
-                    prefix=prefix_filter,
-                    exclude_prefix=exclude_prefix_filter,
-                )
+            response = await asyncio.wait_for(
+                self._require_client().applicable_variants(
+                    input=ApplicableVariantsInput(
+                        workspace_id=self.options.workspace_id,
+                        org_id=self.options.org_id,
+                        identifier=targeting_key or "",
+                        context=merged_context,
+                        prefix=prefix_filter,
+                        exclude_prefix=exclude_prefix_filter,
+                    )
+                ),
+                timeout=self.options.request_timeout_milliseconds / 1000,
             )
 
             # Extract variant IDs from response
@@ -292,15 +296,18 @@ class SuperpositionAPIProvider(AbstractProvider, AllFeatureProvider, FeatureExpe
         """
         try:
             targeting_key, merged_context = self._get_merged_context(context)
-            response = await self._require_client().get_resolved_config_with_identifier(
-                input=GetResolvedConfigWithIdentifierInput(
-                    workspace_id=self.options.workspace_id,
-                    org_id=self.options.org_id,
-                    context=merged_context,
-                    prefix=prefix_filter,
-                    exclude_prefix=exclude_prefix_filter,
-                    identifier=targeting_key or "",
-                )
+            response = await asyncio.wait_for(
+                self._require_client().get_resolved_config_with_identifier(
+                    input=GetResolvedConfigWithIdentifierInput(
+                        workspace_id=self.options.workspace_id,
+                        org_id=self.options.org_id,
+                        context=merged_context,
+                        prefix=prefix_filter,
+                        exclude_prefix=exclude_prefix_filter,
+                        identifier=targeting_key or "",
+                    )
+                ),
+                timeout=self.options.request_timeout_milliseconds / 1000,
             )
 
             # Convert response to plain dict
