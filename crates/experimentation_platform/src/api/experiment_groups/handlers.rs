@@ -9,7 +9,7 @@ use diesel::{
     Connection, ExpressionMethods, QueryDsl, RunQueryDsl, SelectableHelper,
     TextExpressionMethods,
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 use service_utils::{
     db::run_query,
     helpers::{
@@ -71,7 +71,7 @@ use crate::api::{
     },
 };
 
-declare_resource!(ExperimentGroup);
+declare_resource!(ExperimentGroup, condition_scoped);
 
 pub fn endpoints(scope: Scope) -> Scope {
     scope
@@ -99,6 +99,7 @@ async fn create_handler(
     log::trace!("Creating experiment group with request: {:?}", req);
 
     let exp_context = req.context.into_inner();
+    _auth_z.authorized(&[], &exp_context).await?;
     let member_experiments = if let Some(members) = req.member_experiment_ids {
         fetch_and_validate_members(
             &members,
@@ -186,6 +187,7 @@ async fn update_handler(
 
     let experiment_group =
         fetch_experiment_group(&id, &mut conn, &workspace_context.schema_name)?;
+    _auth_z.authorized(&[], &experiment_group.context).await?;
     if experiment_group.group_type == GroupType::SystemGenerated {
         return Err(bad_argument!(
             "Cannot update system generated experiment group with id {}",
@@ -244,6 +246,8 @@ async fn add_members_handler(
     .await?;
 
     let id = exp_group_id.into_inner();
+    let group = fetch_experiment_group(&id, &mut conn, &workspace_context.schema_name)?;
+    _auth_z.authorized(&[], &group.context).await?;
     let member_experiments = fetch_and_validate_members(
         &req.member_experiment_ids,
         &[],
@@ -291,6 +295,8 @@ async fn remove_members_handler(
     let req = req.into_inner();
     let DbConnection(mut conn) = db_conn;
     let id = exp_group_id.into_inner();
+    let group = fetch_experiment_group(&id, &mut conn, &workspace_context.schema_name)?;
+    _auth_z.authorized(&[], &group.context).await?;
 
     validate_change_reason_with_function(
         &workspace_context,
@@ -548,6 +554,7 @@ async fn get_handler(
         .schema_name(&workspace_context.schema_name)
         .filter(experiment_groups::id.eq(id))
         .first::<ExperimentGroup>(&mut conn)?;
+    _auth_z.authorized(&[], &result.context).await?;
     Ok(Json(result))
 }
 
@@ -561,6 +568,9 @@ async fn delete_handler(
     state: Data<AppState>,
 ) -> superposition::Result<Json<ExperimentGroup>> {
     let id = exp_group_id.into_inner();
+    let group =
+        fetch_experiment_group(&id, &mut db_conn, &workspace_context.schema_name)?;
+    _auth_z.authorized(&[], &group.context).await?;
     let result = db_conn
         .transaction::<Json<ExperimentGroup>, superposition::AppError, _>(|conn| {
             let marked_group = diesel::update(experiment_groups::experiment_groups)
@@ -601,6 +611,7 @@ async fn backfill_handler(
     state: Data<AppState>,
     db_conn: DbConnection,
 ) -> superposition::Result<Json<Vec<ExperimentGroup>>> {
+    _auth_z.authorized(&[], &Map::new()).await?;
     log::info!("Backfilling experiment groups");
     let DbConnection(mut conn) = db_conn;
     let user = User::new("system@superposition.io".into(), "superposition".into());

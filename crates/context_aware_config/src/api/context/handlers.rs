@@ -17,7 +17,7 @@ use service_utils::{
     helpers::{
         WebhookData, execute_webhook_call, fetch_dimensions_info_map, parse_config_tags,
     },
-    middlewares::auth_z::{Action as AuthZAction, AuthZ},
+    middlewares::auth_z::{Action as AuthZAction, AuthZ, ConditionScoped},
     service::types::{
         AppHeader, AppState, CustomHeaders, DbConnection, SchemaName, WorkspaceContext,
         WorkspaceLockTtlPolicy, WorkspaceWritePermit,
@@ -27,8 +27,9 @@ use superposition_core::helpers::{calculate_context_weight, hash};
 use superposition_derives::{authorized, declare_resource};
 use superposition_macros::{bad_argument, db_error, unexpected_error};
 use superposition_types::{
-    Contextual, DBConnection, DimensionInfo, InternalUserContext, ListResponse,
-    Overridden, Overrides, PaginatedResponse, PrefixList, Resource, SortBy, User,
+    Condition, Contextual, DBConnection, DimensionInfo, InternalUserContext,
+    ListResponse, Overridden, Overrides, PaginatedResponse, PrefixList, Resource, SortBy,
+    User,
     api::{
         DimensionMatchStrategy,
         context::{
@@ -61,7 +62,7 @@ use crate::{
     helpers::{add_config_version, put_config_in_redis, validate_change_reason},
 };
 
-declare_resource!(Context);
+declare_resource!(Context, condition_scoped);
 
 pub fn endpoints() -> Scope {
     Scope::new("")
@@ -81,13 +82,14 @@ pub fn endpoints() -> Scope {
         .service(validate_handler)
 }
 
-async fn create_authorized<A: AuthZAction>(
+async fn create_authorized<A: AuthZAction<Scope = ConditionScoped>>(
     auth_z: &AuthZ<A>,
+    condition: &Condition,
     override_map: &Overrides,
 ) -> superposition::Result<()> {
     let keys = override_map.keys().collect::<Vec<_>>();
     auth_z
-        .action_authorized(&AuthZActionCreate::get(), &keys)
+        .action_authorized(&AuthZActionCreate::get(), &keys, condition)
         .await
 }
 
@@ -104,7 +106,7 @@ async fn create_handler(
     internal_user: InternalUserContext,
 ) -> superposition::Result<HttpResponse> {
     let req = req.into_inner();
-    create_authorized(&_auth_z, &req.r#override).await?;
+    create_authorized(&_auth_z, &req.context, &req.r#override).await?;
 
     let conn = write_permit.connection();
     let tags = parse_config_tags(custom_headers.config_tags)?;
@@ -210,20 +212,24 @@ async fn create_handler(
     Ok(http_resp.json(put_response))
 }
 
-async fn update_authorized<A: AuthZAction>(
+async fn update_authorized<A: AuthZAction<Scope = ConditionScoped>>(
     auth_z: &AuthZ<A>,
     context: &Identifier,
     new_overrides: &Overrides,
     schema_name: &SchemaName,
     conn: &mut DBConnection,
 ) -> superposition::Result<()> {
-    let overrides =
-        operations::get_overrides_from_identifier(context, schema_name, conn)?;
+    let (condition, overrides) = operations::get_condition_and_overrides_from_identifier(
+        context,
+        schema_name,
+        conn,
+    )?;
 
     auth_z
         .action_authorized(
             &AuthZActionUpdate::get(),
             &changed_keys(&overrides, new_overrides),
+            &condition,
         )
         .await
 }
@@ -345,18 +351,21 @@ async fn update_handler(
     Ok(http_resp.json(override_resp))
 }
 
-async fn move_authorized<A: AuthZAction>(
+async fn move_authorized<A: AuthZAction<Scope = ConditionScoped>>(
     auth_z: &AuthZ<A>,
     ctx_id: &str,
+    new_condition: &Condition,
     schema_name: &SchemaName,
     conn: &mut DBConnection,
 ) -> superposition::Result<()> {
-    let overrides = operations::get_overrides_from_ctx_id(ctx_id, schema_name, conn)?;
+    let (condition, overrides) =
+        operations::get_condition_and_overrides_from_ctx_id(ctx_id, schema_name, conn)?;
+    let keys = overrides.keys().collect::<Vec<_>>();
     auth_z
-        .action_authorized(
-            &AuthZActionMove::get(),
-            &overrides.keys().collect::<Vec<_>>(),
-        )
+        .action_authorized(&AuthZActionMove::get(), &keys, &condition)
+        .await?;
+    auth_z
+        .action_authorized(&AuthZActionMove::get(), &keys, new_condition)
         .await
 }
 
@@ -375,7 +384,14 @@ async fn move_handler(
 ) -> superposition::Result<HttpResponse> {
     let conn = write_permit.connection();
     let ctx_id = path.into_inner();
-    move_authorized(&_auth_z, &ctx_id, &workspace_context.schema_name, conn).await?;
+    move_authorized(
+        &_auth_z,
+        &ctx_id,
+        &req.context,
+        &workspace_context.schema_name,
+        conn,
+    )
+    .await?;
 
     let tags = parse_config_tags(custom_headers.config_tags)?;
 
@@ -492,7 +508,9 @@ async fn get_from_condition_handler(
 ) -> superposition::Result<Json<Context>> {
     use superposition_types::database::schema::contexts::dsl::*;
 
-    let context_id = hash(&Value::Object(req.into_inner()));
+    let condition = req.into_inner();
+    _auth_z.authorized(&[], &condition).await?;
+    let context_id = hash(&Value::Object(condition));
     let DbConnection(mut conn) = db_conn;
 
     let ctx: Context = contexts
@@ -519,6 +537,7 @@ async fn get_handler(
         .filter(id.eq(ctx_id))
         .schema_name(&workspace_context.schema_name)
         .get_result::<Context>(&mut conn)?;
+    _auth_z.authorized(&[], &ctx.value).await?;
 
     Ok(Json(ctx))
 }
@@ -689,17 +708,19 @@ async fn list_handler(
     Ok(Json(paginated_response))
 }
 
-async fn delete_authorized<A: AuthZAction>(
+async fn delete_authorized<A: AuthZAction<Scope = ConditionScoped>>(
     auth_z: &AuthZ<A>,
     ctx_id: &str,
     schema_name: &SchemaName,
     conn: &mut DBConnection,
 ) -> superposition::Result<()> {
-    let overrides = operations::get_overrides_from_ctx_id(ctx_id, schema_name, conn)?;
+    let (condition, overrides) =
+        operations::get_condition_and_overrides_from_ctx_id(ctx_id, schema_name, conn)?;
     auth_z
         .action_authorized(
             &AuthZActionDelete::get(),
             &overrides.keys().collect::<Vec<_>>(),
+            &condition,
         )
         .await
 }
@@ -782,7 +803,7 @@ async fn delete_handler(
         .finish())
 }
 
-async fn bulk_authorized<A: AuthZAction>(
+async fn bulk_authorized<A: AuthZAction<Scope = ConditionScoped>>(
     auth_z: &AuthZ<A>,
     operations: &Vec<ContextAction>,
     schema_name: &SchemaName,
@@ -791,7 +812,7 @@ async fn bulk_authorized<A: AuthZAction>(
     for op in operations {
         match op {
             ContextAction::Put(put_req) => {
-                create_authorized(auth_z, &put_req.r#override).await?;
+                create_authorized(auth_z, &put_req.context, &put_req.r#override).await?;
             }
             ContextAction::Replace(update_req) => {
                 update_authorized(
@@ -806,8 +827,12 @@ async fn bulk_authorized<A: AuthZAction>(
             ContextAction::Delete(ctx_id) => {
                 delete_authorized(auth_z, ctx_id, schema_name, conn).await?;
             }
-            ContextAction::Move { id: ctx_id, .. } => {
-                move_authorized(auth_z, ctx_id, schema_name, conn).await?;
+            ContextAction::Move {
+                id: ctx_id,
+                request,
+            } => {
+                move_authorized(auth_z, ctx_id, &request.context, schema_name, conn)
+                    .await?;
             }
         }
     }

@@ -7,6 +7,32 @@ pub enum TooltipPosition {
     Right,
 }
 
+impl TooltipPosition {
+    fn class(&self) -> &'static str {
+        match self {
+            Self::Top => "tooltip-top",
+            Self::Bottom => "tooltip-bottom",
+            Self::Left => "tooltip-left",
+            Self::Right => "tooltip-right",
+        }
+    }
+}
+
+/// Shows `text` beside its children on hover.
+#[component]
+pub fn TextTooltip(
+    #[prop(into)] text: String,
+    #[prop(default = TooltipPosition::Top)] position: TooltipPosition,
+    #[prop(into, optional)] class: String,
+    children: Children,
+) -> impl IntoView {
+    view! {
+        <div class=format!("tooltip {} {class}", position.class()) data-tip=text>
+            {children()}
+        </div>
+    }
+}
+
 #[component]
 pub fn Tooltip(
     #[prop(into)] icon_class: String,

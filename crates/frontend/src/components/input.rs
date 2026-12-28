@@ -8,7 +8,7 @@ use web_sys::MouseEvent;
 use crate::{
     components::{
         alert::AlertType,
-        badge::GrayPill,
+        badge::Pill,
         datetime::{try_utc_date_from_locale_date, use_format_local_date},
         dropdown::{Dropdown, DropdownBtnType, DropdownDirection},
         form::label::Label,
@@ -646,7 +646,7 @@ fn ArrayInput<T: Clone + PartialEq + 'static + Display + FromStr>(
                             .enumerate()
                             .map(|(idx, item)| {
                                 view! {
-                                    <GrayPill
+                                    <Pill
                                         data=item
                                         on_delete=move |_: T| {
                                             options_rws

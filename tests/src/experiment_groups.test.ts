@@ -714,8 +714,24 @@ describe("Experiment Groups API Integration Tests", () => {
                 workspace_id: ENV.workspace_id,
                 org_id: ENV.org_id,
                 id: "123",
-                member_experiment_ids: [],
+                member_experiment_ids: [expValid2Id],
                 change_reason: "Adding to non-existent group",
+            };
+            await expect(
+                superpositionClient.send(new AddMembersToGroupCommand(input)),
+            ).rejects.toThrow(
+                "No records found. Please refine or correct your search parameters",
+            );
+        });
+
+        test("should fail to add an empty list of members to a group", async () => {
+            expect(expGroupId).toBeString();
+            const input: AddMembersToGroupCommandInput = {
+                workspace_id: ENV.workspace_id,
+                org_id: ENV.org_id,
+                id: expGroupId!,
+                member_experiment_ids: [],
+                change_reason: "Adding no members",
             };
             await expect(
                 superpositionClient.send(new AddMembersToGroupCommand(input)),

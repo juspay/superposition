@@ -12,7 +12,7 @@ way it is.
 
 > Authentication answers "who is making this request". It is distinct from
 > **authorization** (what they are allowed to do), which is handled separately
-> by the Casbin layer. See [Environment Variables → Authorization](./environment-variables.md#authorization).
+> by the Casbin layer. See [Authorization](./authorization.md).
 
 ## Design philosophy: Superposition does not store users
 

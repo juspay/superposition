@@ -11,6 +11,7 @@ use web_sys::MouseEvent;
 
 use crate::components::alert::AlertType;
 use crate::components::context_form::ConditionInput;
+use crate::components::tabs::{Tab, TabStyle, Tabs};
 use crate::logic::{Condition, Conditions, jsonlogic};
 use crate::providers::editor_provider::EditorProvider;
 use crate::schema::{EnumVariants, JsonSchemaType, SchemaType};
@@ -476,31 +477,17 @@ fn CohortForm(
                     title="Cohort Definition"
                     description="Definition of the cohort in terms of jsonlogic"
                 />
-                <div role="tablist" class="tabs tabs-lifted mb-2">
-                    {move || {
-                        input_type_options
-                            .iter()
-                            .cloned()
-                            .map(|tab| {
-                                view! {
-                                    <div
-                                        attr:role="tab"
-                                        class=if input_type_rws.with(|t| *t == tab) {
-                                            "tab tab-active [--tab-border-color:#a651f5] text-center font-bold"
-                                        } else {
-                                            "tab text-center font-bold"
-                                        }
-                                        on:click=move |_| {
-                                            input_type_rws.set(tab);
-                                        }
-                                    >
-                                        {to_title_case(&tab.to_string())}
-                                    </div>
-                                }
-                            })
-                            .collect_view()
-                    }}
-                </div>
+                <Tabs
+                    tabs=input_type_options
+                        .iter()
+                        .map(|tab| Tab::new(*tab, to_title_case(&tab.to_string())))
+                        .collect()
+                    selected=input_type_rws
+                    on_select=move |tab| input_type_rws.set(tab)
+                    param=None
+                    style=TabStyle::Lifted
+                    class="mb-2"
+                />
                 <div>
                     {move || match input_type_rws.get() {
                         CohortInputType::Simple => {

@@ -8,7 +8,7 @@ use superposition_types::{
 use web_sys::MouseEvent;
 
 use crate::components::{
-    badge::{GrayPill, ListPills},
+    badge::{ListPills, Pill},
     button::{Button, ButtonStyle},
     drawer::{Drawer, DrawerBtn, close_drawer},
     form::label::Label,
@@ -127,7 +127,7 @@ pub(super) fn DefaultConfigFilterWidget(
                                 .as_ref()
                                 .map(|p| {
                                     view! {
-                                        <GrayPill
+                                        <Pill
                                             data=p
                                             deletable=false
                                             on_delete=Callback::new(|_: String| {})

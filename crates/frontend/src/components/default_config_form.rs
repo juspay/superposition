@@ -25,7 +25,7 @@ use crate::{
     api::{default_configs, fetch_functions, fetch_types},
     components::{
         alert::AlertType,
-        badge::GrayPill,
+        badge::Pill,
         button::{Button, ButtonAnchor},
         change_form::ChangeForm,
         change_summary::{ChangeLogPopup, ChangeSummary, JsonChangeSummary},
@@ -33,6 +33,7 @@ use crate::{
         form::label::Label,
         input::{Input, InputType},
         skeleton::{Skeleton, SkeletonVariant},
+        tooltip::{TextTooltip, TooltipPosition},
     },
     schema::{EnumVariants, JsonSchemaType, SchemaType},
     types::FunctionName,
@@ -272,7 +273,7 @@ pub fn DefaultConfigForm(
                                         p.as_ref()
                                             .map(|p| {
                                                 view! {
-                                                    <GrayPill
+                                                    <Pill
                                                         data=p
                                                         deletable=false
                                                         on_delete=Callback::new(|_: String| {})
@@ -437,9 +438,10 @@ pub fn DefaultConfigForm(
                                         schema_type_s.get().unwrap_err()
                                     };
                                     return view! {
-                                        <div
-                                            class="tooltip tooltip-bottom w-full max-w-md"
-                                            data-tip=tooltip_txt
+                                        <TextTooltip
+                                            text=tooltip_txt
+                                            position=TooltipPosition::Bottom
+                                            class="w-full max-w-md"
                                         >
                                             <Input
                                                 id="default-config-value-input"
@@ -450,7 +452,7 @@ pub fn DefaultConfigForm(
                                                 disabled=true
                                                 r#type=InputType::Text
                                             />
-                                        </div>
+                                        </TextTooltip>
                                     }
                                         .into_view();
                                 }

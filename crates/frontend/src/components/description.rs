@@ -2,7 +2,11 @@ use chrono::{DateTime, Utc};
 use leptos::*;
 use superposition_types::database::models::{ChangeReason, Description};
 
-use crate::components::{datetime::Datetime, info_modal::InfoModal};
+use crate::components::{
+    datetime::Datetime,
+    info_modal::InfoModal,
+    tooltip::{TextTooltip, TooltipPosition},
+};
 
 #[component]
 pub fn InfoDescription(
@@ -61,14 +65,15 @@ pub fn ContentDescription(
             <div class="card-body flex flex-row gap-2 flex-wrap">
                 {pre_data.map(|f| f.run())} <div class="h-fit w-[250px]">
                     <div class="stat-title">"Description"</div>
-                    <div
-                        class="tooltip tooltip-bottom w-[inherit] text-left"
-                        data-tip=String::from(&description)
+                    <TextTooltip
+                        text=String::from(&description)
+                        position=TooltipPosition::Bottom
+                        class="w-[inherit] text-left"
                     >
                         <div class="stat-value text-sm text-ellipsis overflow-hidden">
                             {String::from(&description)}
                         </div>
-                    </div>
+                    </TextTooltip>
                 </div> <div class="h-fit w-[250px]">
                     <div class="stat-title">"Created by"</div>
                     <div class="stat-value text-sm">{created_by}</div>
@@ -87,14 +92,15 @@ pub fn ContentDescription(
                     </div>
                 </div> <div class="h-fit w-[250px]">
                     <div class="stat-title">"Change Reason"</div>
-                    <div
-                        class="tooltip tooltip-bottom w-[inherit] text-left"
-                        data-tip=String::from(&change_reason)
+                    <TextTooltip
+                        text=String::from(&change_reason)
+                        position=TooltipPosition::Bottom
+                        class="w-[inherit] text-left"
                     >
                         <div class="stat-value text-sm text-ellipsis overflow-hidden">
                             {String::from(&change_reason)}
                         </div>
-                    </div>
+                    </TextTooltip>
                 </div> {post_data.map(|f| f.run())}
             </div>
         </div>

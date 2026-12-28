@@ -10,7 +10,7 @@ use superposition_types::api::{
 
 use crate::components::form::label::Label;
 use crate::components::input::{Input, InputType, StringArrayInput};
-use crate::components::tooltip::{Tooltip, TooltipPosition};
+use crate::components::tooltip::{TextTooltip, Tooltip, TooltipPosition};
 use crate::logic::{Condition, Conditions};
 use crate::schema::EnumVariants;
 use crate::types::{OrganisationId, ValueComputeCallbacks, Workspace};
@@ -151,9 +151,9 @@ pub fn ConditionInput(
                 {match tooltip {
                     TooltipType::Info(msg) => {
                         view! {
-                            <div class="tooltip tooltip-left" data-tip=msg>
+                            <TextTooltip text=msg position=TooltipPosition::Left>
                                 <i class="ri-information-line text-2xl" />
-                            </div>
+                            </TextTooltip>
                         }
                             .into_view()
                     }

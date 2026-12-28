@@ -8,6 +8,12 @@ pub enum ResourceActionType {
     Group(String),
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AuthzCapabilities {
+    #[serde(default)]
+    pub dimension_rules: bool,
+}
+
 impl ResourceActionType {
     pub fn get_name(&self) -> &str {
         match self {

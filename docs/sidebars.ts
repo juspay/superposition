@@ -50,6 +50,10 @@ const sidebars: SidebarsConfig = {
                 },
                 {
                     type: "doc",
+                    id: "self-hosting/authorization",
+                },
+                {
+                    type: "doc",
                     id: "self-hosting/production",
                 },
                 {

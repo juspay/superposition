@@ -7,6 +7,7 @@ use crate::components::badge::Badge;
 use crate::components::datetime::Datetime;
 use crate::components::skeleton::{Skeleton, SkeletonVariant};
 use crate::components::toast::Toast;
+use crate::components::tooltip::{TextTooltip, TooltipPosition};
 use crate::types::{OrganisationId, Workspace};
 
 #[component]
@@ -41,14 +42,15 @@ pub fn ConfigVersion() -> impl IntoView {
                                         <div class="flex gap-2 flex-wrap">
                                             <div class="h-fit w-[250px]">
                                                 <div class="stat-title">"Description"</div>
-                                                <div
-                                                    class="tooltip tooltip-bottom w-[inherit] text-left"
-                                                    data-tip=String::from(&snapshot.description)
+                                                <TextTooltip
+                                                    text=String::from(&snapshot.description)
+                                                    position=TooltipPosition::Bottom
+                                                    class="w-[inherit] text-left"
                                                 >
                                                     <div class="stat-value text-sm text-ellipsis overflow-hidden">
                                                         {String::from(&snapshot.description)}
                                                     </div>
-                                                </div>
+                                                </TextTooltip>
                                             </div>
                                             <div class="h-fit w-[250px]">
                                                 <div class="stat-title">"Created at"</div>
