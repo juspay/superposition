@@ -27,7 +27,7 @@ from typing import Optional
 from openfeature.evaluation_context import EvaluationContext
 
 from superposition_provider import LocalResolutionProvider, HttpDataSource
-from superposition_provider.types import SuperpositionOptions, PollingStrategy
+from superposition_provider.types import SuperpositionOptions, TokenAuth, PollingStrategy
 
 logging.basicConfig(
     level=logging.INFO,
@@ -63,9 +63,10 @@ async def main():
     # Create Superposition API options
     options = SuperpositionOptions(
         endpoint=endpoint,
-        token=token,
+        auth=TokenAuth(token),
         org_id=org_id,
         workspace_id=workspace,
+        request_timeout_milliseconds=30_000,
     )
 
     # Create provider with polling strategy
@@ -73,13 +74,13 @@ async def main():
     provider = LocalResolutionProvider(
         primary_source=HttpDataSource(options),
         refresh_strategy=PollingStrategy(
-            interval=poll_interval,
-            timeout=10,
+            interval_milliseconds=poll_interval * 1000,
+            timeout_milliseconds=10_000,
         ),
     )
 
     # Initialize
-    await provider.initialize(EvaluationContext())
+    await provider.init(EvaluationContext())
     logger.info("Provider initialized.\n")
 
     # Create evaluation context
@@ -123,7 +124,7 @@ async def main():
     except KeyboardInterrupt:
         logger.info("\n\nShutting down as requested...")
     finally:
-        await provider.shutdown()
+        await provider.close_provider()
         logger.info("Cleanup complete. Goodbye!")
 
 

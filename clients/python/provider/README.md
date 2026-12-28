@@ -15,37 +15,35 @@ pip install superposition-provider
 
 ## Initialization
 
-To initialize the Superposition provider, you need to create a configuration. Create the provider object and then, you can set the provider using OpenFeature's API.
+Create the provider, await `init`, and then register it with OpenFeature's API.
 
 ```python
 from openfeature import api
-from superposition_provider.provider import SuperpositionProvider
-from superposition_provider.types import ExperimentationOptions, SuperpositionProviderOptions, PollingStrategy
-
-config_options = SuperpositionProviderOptions(
-  endpoint="http://localhost:8080",
-  token="api-token",
-  org_id="localorg", 
-  workspace_id="test",
-  refresh_strategy=PollingStrategy(
-      interval=5,  # Poll every 5 seconds
-      timeout=3    # Timeout after 3 seconds
-  ),
-  fallback_config=None,
-  evaluation_cache_options=None,
-  experimentation_options=ExperimentationOptions(
-      refresh_strategy=PollingStrategy(
-          interval=5,  # Poll every 5 seconds
-          timeout=3    # Timeout after 3 seconds
-      )
-  )
+from openfeature.evaluation_context import EvaluationContext
+from superposition_provider import (
+    HttpDataSource,
+    LocalResolutionProvider,
+    PollingStrategy,
+    SuperpositionOptions,
+    TokenAuth,
 )
 
-provider = SuperpositionProvider(provider_options=config_options)
-# Initialize provider
-await provider.initialize(context=ctx)
+provider = LocalResolutionProvider(
+    primary_source=HttpDataSource(SuperpositionOptions(
+        endpoint="http://localhost:8080",
+        auth=TokenAuth("api-token"),
+        org_id="localorg",
+        workspace_id="test",
+        request_timeout_milliseconds=10_000,
+    )),
+    refresh_strategy=PollingStrategy(interval_milliseconds=60_000),
+)
+
+await provider.init(EvaluationContext())
 api.set_provider(provider)
 ```
+
+> **Important:** `api.set_provider` cannot await, so it does not initialize the provider for you. If you skip `await provider.init(...)`, OpenFeature reports the provider status as `ERROR` and every flag returns its default value.
 
 ## Usage
 
@@ -55,19 +53,27 @@ Once the provider is initialized, you can evaluate feature flags and configurati
 client = api.get_client()
 
 ctx = EvaluationContext(
-  targeting_key="25",  # Using a targeting key for experiment variant decider
-  attributes={'d1': 'd1'}
+    targeting_key="25",  # Used to pick the experiment variant
+    attributes={"d1": "d1"},
 )
 
 bool_val = client.get_boolean_details(
     flag_key="bool",
     default_value=True,
-    evaluation_context=ctx
+    evaluation_context=ctx,
 )
-# Note: If you want the whole config, you can directly use the provider itself
-resp = provider.resolve_all_config_details({}, ctx)
-print(f"Response for all config: {resp}")
-
 print("Successfully resolved boolean flag details:", bool_val)
+
+# To get the whole config, use the provider directly
+print("All config:", provider.resolve_all_features(ctx))
 ```
 
+## Shutdown
+
+```python
+await provider.close_provider()
+```
+
+This stops background refreshes and closes the data sources. `api.shutdown()` also works, but it cannot await: inside a running event loop, it stops refreshes immediately and closes the data sources in the background.
+
+See the [Python provider docs](https://juspay.io/open-source/superposition/docs/providers/openfeature/python) for refresh strategies, timeouts and the remote provider.
