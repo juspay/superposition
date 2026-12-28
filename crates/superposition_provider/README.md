@@ -91,6 +91,7 @@ let superposition_options = SuperpositionOptions {
     token: "your_token_here".to_string(),
     org_id: "your_organization_id".to_string(),
     workspace_id: "your_workspace_id".to_string(),
+    request_timeout_milliseconds: 30_000,
 };
 ```
 

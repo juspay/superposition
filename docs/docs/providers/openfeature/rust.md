@@ -33,39 +33,36 @@ use open_feature::{EvaluationContext, OpenFeature};
 use superposition_provider::{
     data_source::http::HttpDataSource,
     local_provider::LocalResolutionProvider,
-    PollingStrategy, RefreshStrategy, SuperpositionOptions,
+    AuthMethod, PollingStrategy, RefreshStrategy, SuperpositionOptions,
 };
-use tokio::time::{sleep, Duration};
 
 #[tokio::main]
 async fn main() {
     env_logger::init();
 
     // 1. Create an HTTP data source pointing to your Superposition server
-    let http_source = HttpDataSource::new(SuperpositionOptions::new(
-        "http://localhost:8080".to_string(),
-        "your_token_here".to_string(),
-        "localorg".to_string(),
-        "test".to_string(),
-    ));
+    let http_source = HttpDataSource::new(
+        SuperpositionOptions::new(
+            "http://localhost:8080".to_string(),
+            AuthMethod::Token("your_token_here".to_string()),
+            "localorg".to_string(),
+            "test".to_string(),
+            10_000, // request timeout in milliseconds
+        )
+        .expect("valid Superposition options"),
+    );
 
     // 2. Create the provider with a polling refresh strategy
     let provider = LocalResolutionProvider::new(
         Box::new(http_source),
         None, // no fallback data source
-        RefreshStrategy::Polling(PollingStrategy {
-            interval: 60,       // seconds between polls
-            timeout: Some(30),  // HTTP request timeout in seconds
-        }),
+        RefreshStrategy::Polling(PollingStrategy::new(60_000)), // poll every 60 seconds
     );
 
-    // 3. Register with OpenFeature and create a client
+    // 3. Register with OpenFeature (waits for initialization) and create a client
     let mut api = OpenFeature::singleton_mut().await;
     api.set_provider(provider).await;
     let client = api.create_client();
-
-    // Allow time for the provider to initialize
-    sleep(Duration::from_secs(2)).await;
 
     // 4. Evaluate feature flags
     let context = EvaluationContext::default()
@@ -98,73 +95,62 @@ async fn main() {
 
 Connection options shared by `HttpDataSource` and `SuperpositionAPIProvider`:
 
-| Field          | Type     | Required | Description                    |
-| -------------- | -------- | -------- | ------------------------------ |
-| `endpoint`     | `String` | Yes      | Superposition server URL       |
-| `token`        | `String` | Yes      | Authentication token (bearer)  |
-| `org_id`       | `String` | Yes      | Organisation ID                |
-| `workspace_id` | `String` | Yes      | Workspace ID                   |
+| Field                          | Type         | Required | Description                                  |
+| ------------------------------ | ------------ | -------- | -------------------------------------------- |
+| `endpoint`                     | `String`     | Yes      | Superposition server URL                     |
+| `auth`                         | `AuthMethod` | Yes      | Bearer token, or username and password       |
+| `org_id`                       | `String`     | Yes      | Organisation ID                              |
+| `workspace_id`                 | `String`     | Yes      | Workspace ID                                 |
+| `request_timeout_milliseconds` | `u64`        | Yes      | Limit for each server call. Must be positive |
+
+`SuperpositionOptions::new` returns an error if a value is empty or the timeout is `0`.
 
 ```rust
 let options = SuperpositionOptions::new(
     "http://localhost:8080".to_string(),
-    "your_token".to_string(),
+    AuthMethod::Token("your_token".to_string()), // or AuthMethod::Basic { username, password }
     "localorg".to_string(),
     "test".to_string(),
-);
+    10_000,
+)
+.expect("valid Superposition options");
 ```
 
 ### Refresh Strategies
 
-The `RefreshStrategy` enum supports four variants:
+All durations are in milliseconds. `RefreshStrategy::default()` is OnDemand with a 5 minute TTL and a 30 second timeout.
 
 ```rust
-// Polling — periodically fetches updates from the server
-RefreshStrategy::Polling(PollingStrategy {
-    interval: 60,       // seconds between polls (default: 60)
-    timeout: Some(30),  // HTTP request timeout in seconds (default: 30)
-})
+// Polling: refreshes in the background
+RefreshStrategy::Polling(
+    PollingStrategy::new(60_000) // interval
+        .with_timeout(30_000),   // optional
+);
 
-// On-Demand — fetches on first access, then caches with a TTL
-RefreshStrategy::OnDemand(OnDemandStrategy {
-    ttl: 300,                        // cache TTL in seconds (default: 300)
-    use_stale_on_error: Some(true),  // serve stale data on fetch error (default: Some(true))
-    timeout: Some(30),               // HTTP timeout in seconds (default: Some(30))
-})
+// OnDemand: refreshes during an evaluation once the TTL has passed
+RefreshStrategy::OnDemand(
+    OnDemandStrategy::new(300_000)     // TTL
+        .with_use_stale_on_error(true) // serve cached data if a refresh fails (default: true)
+        .with_timeout(2_000),          // optional
+);
 
-// Watch — uses file-system notifications (for FileDataSource only)
+// Watch: refreshes when the file changes (FileDataSource only)
 RefreshStrategy::Watch(WatchStrategy {
-    debounce_ms: Some(500),  // debounce interval in milliseconds (default: Some(500))
-})
+    debounce_ms: Some(500), // default: Some(500)
+});
 
-// Manual — no automatic refresh; user triggers refresh
-RefreshStrategy::Manual
+// Manual: refreshes only when you call `provider.refresh().await`
+RefreshStrategy::Manual;
 ```
 
-### `ExperimentationOptions`
+### Timeouts
 
-| Field              | Type                             | Required | Description                         |
-| ------------------ | -------------------------------- | -------- | ----------------------------------- |
-| `refresh_strategy` | `RefreshStrategy`                | Yes      | How experiment data is refreshed    |
-| `evaluation_cache` | `Option<EvaluationCacheOptions>` | No       | Cache for experiment evaluations    |
-| `default_toss`     | `Option<u32>`                    | No       | Default toss value for experiments  |
+| Setting | Limits | Required |
+| ------- | ------ | -------- |
+| `request_timeout_milliseconds` | One server call, including retries. Also applies during initialization | Yes, there is no default |
+| `timeout_milliseconds` (Polling and OnDemand) | One whole refresh, config and experiments together | No, leaving it out means no limit |
 
-`ExperimentationOptions` supports a builder pattern:
-
-```rust
-let exp_options = ExperimentationOptions::new(
-    RefreshStrategy::Polling(PollingStrategy { interval: 5, timeout: Some(3) }),
-)
-.with_evaluation_cache(EvaluationCacheOptions::default())
-.with_default_toss(50);
-```
-
-### `EvaluationCacheOptions`
-
-| Field  | Type             | Default     | Description                     |
-| ------ | ---------------- | ----------- | ------------------------------- |
-| `ttl`  | `Option<u64>`    | `Some(60)`  | Cache time-to-live in seconds   |
-| `size` | `Option<usize>`  | `Some(500)` | Maximum number of cache entries |
+During a refresh, whichever is shorter ends it.
 
 ## Provider Variants
 
@@ -178,20 +164,24 @@ use superposition_provider::{
     data_source::http::HttpDataSource,
     local_provider::LocalResolutionProvider,
     traits::{AllFeatureProvider, FeatureExperimentMeta},
-    PollingStrategy, RefreshStrategy, SuperpositionOptions,
+    AuthMethod, PollingStrategy, RefreshStrategy, SuperpositionOptions,
 };
 
-let http_source = HttpDataSource::new(SuperpositionOptions::new(
-    "http://localhost:8080".to_string(),
-    "token".to_string(),
-    "localorg".to_string(),
-    "dev".to_string(),
-));
+let http_source = HttpDataSource::new(
+    SuperpositionOptions::new(
+        "http://localhost:8080".to_string(),
+        AuthMethod::Token("token".to_string()),
+        "localorg".to_string(),
+        "dev".to_string(),
+        10_000, // request timeout in milliseconds
+    )
+    .expect("valid Superposition options"),
+);
 
 let provider = LocalResolutionProvider::new(
     Box::new(http_source),
     None, // optional fallback: Option<Box<dyn SuperpositionDataSource>>
-    RefreshStrategy::Polling(PollingStrategy { interval: 30, timeout: Some(10) }),
+    RefreshStrategy::Polling(PollingStrategy::new(30_000)),
 );
 
 // Initialize the provider (fetches initial config)
@@ -206,7 +196,7 @@ let all_config = provider.resolve_all_features(context.clone()).await.unwrap();
 println!("All config: {:?}", all_config);
 
 // Get applicable experiment variants
-let variants = provider.get_applicable_variants(context, None).await.unwrap();
+let variants = provider.get_applicable_variants(context, None, None).await.unwrap();
 println!("Variants: {:?}", variants);
 
 // Cleanup
@@ -215,8 +205,8 @@ provider.close_provider().await.unwrap();
 
 **Key capabilities:**
 
-- **Pluggable data sources** — use `HttpDataSource` for server-backed, `FileDataSource` for local TOML files, or implement the `SuperpositionDataSource` trait for custom sources
-- **Optional fallback** — provide a secondary data source (e.g. a local file) that is used when the primary source fails
+- **Pluggable data sources** — use `HttpDataSource` for server-backed, `FileDataSource` for local TOML or JSON files, or implement the `SuperpositionDataSource` trait for custom sources
+- **Optional fallback** — provide a secondary data source (e.g. a local file) that is used if the primary source fails during initialization
 - **Manual refresh** — call `provider.refresh().await` to trigger a config refresh on demand
 - **Chainable** — `LocalResolutionProvider` itself implements `SuperpositionDataSource`, so it can be used as a data source for another provider
 
@@ -228,15 +218,19 @@ A stateless provider that calls the Superposition server on every evaluation. No
 use open_feature::{EvaluationContext, OpenFeature};
 use superposition_provider::{
     remote_provider::SuperpositionAPIProvider,
-    SuperpositionOptions,
+    AuthMethod, SuperpositionOptions,
 };
 
-let provider = SuperpositionAPIProvider::new(SuperpositionOptions::new(
-    "http://localhost:8080".to_string(),
-    "token".to_string(),
-    "localorg".to_string(),
-    "dev".to_string(),
-));
+let provider = SuperpositionAPIProvider::new(
+    SuperpositionOptions::new(
+        "http://localhost:8080".to_string(),
+        AuthMethod::Token("token".to_string()),
+        "localorg".to_string(),
+        "dev".to_string(),
+        10_000, // request timeout in milliseconds
+    )
+    .expect("valid Superposition options"),
+);
 
 // Use with OpenFeature
 let mut api = OpenFeature::singleton_mut().await;
@@ -271,15 +265,13 @@ use superposition_provider::{
 async fn main() {
     env_logger::init();
 
-    let file_source = FileDataSource::new(PathBuf::from("config.toml"));
+    let file_source = FileDataSource::new(PathBuf::from("config.toml"))
+        .expect("supported config file");
 
     let provider = LocalResolutionProvider::new(
         Box::new(file_source),
         None,
-        RefreshStrategy::OnDemand(OnDemandStrategy {
-            ttl: 60,
-            ..Default::default()
-        }),
+        RefreshStrategy::OnDemand(OnDemandStrategy::new(60_000)),
     );
     provider.init(EvaluationContext::default()).await.unwrap();
 
@@ -309,40 +301,39 @@ use superposition_provider::{
     data_source::file::FileDataSource,
     data_source::http::HttpDataSource,
     local_provider::LocalResolutionProvider,
-    PollingStrategy, RefreshStrategy, SuperpositionOptions,
+    AuthMethod, PollingStrategy, RefreshStrategy, SuperpositionOptions,
 };
-use tokio::time::{sleep, Duration};
 
 #[tokio::main]
 async fn main() {
     env_logger::init();
 
     // Primary: HTTP data source (Superposition server)
-    let http_source = HttpDataSource::new(SuperpositionOptions::new(
-        "http://localhost:8080".to_string(),
-        "token".to_string(),
-        "localorg".to_string(),
-        "dev".to_string(),
-    ));
+    let http_source = HttpDataSource::new(
+        SuperpositionOptions::new(
+            "http://localhost:8080".to_string(),
+            AuthMethod::Token("token".to_string()),
+            "localorg".to_string(),
+            "dev".to_string(),
+            10_000, // request timeout in milliseconds
+        )
+        .expect("valid Superposition options"),
+    );
 
     // Fallback: local TOML config file
-    let file_source = FileDataSource::new(PathBuf::from("config.toml"));
+    let file_source = FileDataSource::new(PathBuf::from("config.toml"))
+        .expect("supported config file");
 
     let provider = LocalResolutionProvider::new(
         Box::new(http_source),
         Some(Box::new(file_source)), // used when HTTP source is unavailable
-        RefreshStrategy::Polling(PollingStrategy {
-            interval: 10,
-            timeout: Some(10),
-        }),
+        RefreshStrategy::Polling(PollingStrategy::new(10_000)),
     );
 
     // Register with OpenFeature
     let mut api = OpenFeature::singleton_mut().await;
     api.set_provider(provider).await;
     let client = api.create_client();
-
-    sleep(Duration::from_secs(2)).await;
 
     let context = EvaluationContext::default()
         .with_targeting_key("user-456")
@@ -364,7 +355,18 @@ async fn main() {
 ```
 
 :::tip
-The fallback is only consulted during initialization or when the primary source fails. Once the primary source succeeds, the provider uses its data exclusively. Polling continues to try the primary source on each interval.
+The fallback is only used during initialization. Later refreshes use the primary source only, so polling keeps trying it on each interval.
+:::
+
+## Startup and Fallback
+
+- **Config is required.** If the primary source fails, the fallback is tried. If neither returns config, initialization fails.
+- **Experiments are best-effort.** If they cannot be fetched, the provider logs a warning and starts without them, so flags resolve from config only. They are tried again on the next refresh: the next poll, or the first evaluation after the TTL with OnDemand.
+- **The fallback is only used during initialization.** If a later refresh fails, the provider keeps the last good data and its status becomes `STALE` until a refresh succeeds.
+- With OnDemand, the evaluation that triggers a refresh waits for it. If the server may be slow or unreachable, set a short strategy timeout or use Polling, which refreshes in the background.
+
+:::note
+`api.set_provider(provider).await` waits for initialization but does not return an error if it fails. The provider's status becomes `Error` instead. To handle the error yourself, call `provider.init(context).await` before `set_provider`. OpenFeature's global context is then merged over the one you passed to `init`.
 :::
 
 ## Evaluation Context
@@ -387,13 +389,13 @@ let value = client
 
 ## Supported Value Types
 
-| Method             | Return Type   |
-| ------------------ | ------------- |
-| `get_bool_value`   | `bool`        |
-| `get_int_value`    | `i64`         |
-| `get_float_value`  | `f64`         |
-| `get_string_value` | `String`      |
-| `get_struct_value` | `StructValue` |
+| Method             | Return Type                  |
+| ------------------ | ---------------------------- |
+| `get_bool_value`   | `bool`                       |
+| `get_int_value`    | `i64`                        |
+| `get_float_value`  | `f64`                        |
+| `get_string_value` | `String`                     |
+| `get_struct_value` | `T: TryFrom<StructValue>`    |
 
 The `LocalResolutionProvider` and `SuperpositionAPIProvider` also implement the `AllFeatureProvider` trait:
 
@@ -406,6 +408,7 @@ let filtered = provider
     .resolve_all_features_with_filter(
         context.clone(),
         Some(vec!["payment.".to_string()]),
+        None, // optional prefixes to exclude
     )
     .await
     .unwrap();
@@ -419,6 +422,7 @@ let variants = provider
     .get_applicable_variants(
         context,
         None, // optional prefix filter: Option<Vec<String>>
+        None, // optional prefixes to exclude: Option<Vec<String>>
     )
     .await
     .unwrap();
