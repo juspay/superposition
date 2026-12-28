@@ -77,69 +77,71 @@ superposition_provider = "${VERSIONS.superposition}"`}
 
 ### Initialize and configure the Provider
 
+These examples poll the server every 60 seconds and evaluate flags in-process. For other refresh strategies, a fallback file, or a provider that calls the server on every evaluation, see the [provider docs](./providers/openfeature/overview).
+
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
       ```java title="App.java"
       import dev.openfeature.sdk.*;
-      import io.juspay.superposition.openfeature.*;
+      import io.juspay.superposition.openfeature.data_source.HttpDataSource;
+      import io.juspay.superposition.openfeature.options.AuthMethod;
       import io.juspay.superposition.openfeature.options.RefreshStrategy;
+      import io.juspay.superposition.openfeature.options.SuperpositionOptions;
+      import io.juspay.superposition.openfeature.provider.LocalResolutionProvider;
 
-      import java.util.List;
       import java.util.Map;
+      import java.util.Optional;
 
-      public class Example {
-          public static void main(String[] args) {
-              // Configure experimentation options
-              SuperpositionProviderOptions.ExperimentationOptions expOptions =
-                  SuperpositionProviderOptions.ExperimentationOptions.builder()
-                      .refreshStrategy(RefreshStrategy.Polling.of(5000, 2000)) // 5s timeout, 2s interval
-                      .build();
+      public class App {
+          public static void main(String[] args) throws Exception {
+              SuperpositionOptions options = new SuperpositionOptions(
+                  "http://localhost:8080",           // endpoint
+                  new AuthMethod.Token("api-token"), // auth
+                  "localorg",                        // org ID
+                  "test",                            // workspace ID
+                  10_000);                           // request timeout in milliseconds
 
-              // Configure provider options
-              SuperpositionProviderOptions options =
-                  SuperpositionProviderOptions.builder()
-                      .orgId("localorg")
-                      .workspaceId("test")
-                      .endpoint("http://localhost:8080")
-                      .token("api-token")
-                      .refreshStrategy(RefreshStrategy.Polling.of(10000, 5000)) // 10s timeout, 5s interval
-                      .experimentationOptions(expOptions)
-                      .build();
+              LocalResolutionProvider provider = new LocalResolutionProvider(
+                  new HttpDataSource(options),
+                  Optional.empty(), // no fallback data source
+                  new RefreshStrategy.Polling(60_000)); // poll every 60 seconds
 
-              // Initialize provider
-              SuperpositionOpenFeatureProvider provider =
-                  new SuperpositionOpenFeatureProvider(options);
-              EvaluationContext initCtx =
-                  new ImmutableContext(Map.of("foo", new Value("bar")));
-              provider.initialize(initCtx);
-        }
-    }
+              // Register the provider and wait for it to initialize
+              OpenFeatureAPI api = OpenFeatureAPI.getInstance();
+              api.setProviderAndWait(provider);
+          }
+      }
       ```
   </TabItem>
-  <TabItem value="kotlin" label="Kotlin" default>
-      ```kotlin title="app/build.gradle.kts"
-      package org.example
-
+  <TabItem value="kotlin" label="Kotlin">
+      ```kotlin title="App.kt"
       import dev.openfeature.sdk.*
-      import io.juspay.superposition.openfeature.*
+      import io.juspay.superposition.openfeature.data_source.HttpDataSource
+      import io.juspay.superposition.openfeature.options.AuthMethod
       import io.juspay.superposition.openfeature.options.RefreshStrategy
-
-      import io.juspay.superposition.sdk.*
+      import io.juspay.superposition.openfeature.options.SuperpositionOptions
+      import io.juspay.superposition.openfeature.provider.LocalResolutionProvider
+      import java.util.Optional
 
       fun main() {
-          val spOptions = SuperpositionProviderOptions.builder()
-              .orgId("localorg")
-              .workspaceId("test")
-              .endpoint("http://localhost:8080")
-              .token("api-token")
-              .refreshStrategy(RefreshStrategy.Polling.of(10000, 5000))
-              .build()
+          val options = SuperpositionOptions(
+              endpoint = "http://localhost:8080",
+              auth = AuthMethod.Token("api-token"),
+              orgId = "localorg",
+              workspaceId = "test",
+              requestTimeoutMilliseconds = 10_000,
+          )
 
-          val provider = SuperpositionOpenFeatureProvider(spOptions)
-          val initCtx = ImmutableContext(mapOf("foo" to Value("bar")))
-          provider.initialize(initCtx)
-          OpenFeatureAPI.getInstance().setProvider(provider)
-    }
+          val provider = LocalResolutionProvider(
+              HttpDataSource(options),
+              Optional.empty(), // no fallback data source
+              RefreshStrategy.Polling(60_000), // poll every 60 seconds
+          )
+
+          // Register the provider and wait for it to initialize
+          val api = OpenFeatureAPI.getInstance()
+          api.setProviderAndWait(provider)
+      }
       ```
   </TabItem>
   <TabItem value="python" label="Python">
@@ -234,37 +236,46 @@ superposition_provider = "${VERSIONS.superposition}"`}
 
 ### Evaluate Feature Flags
 
-Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client.
+Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client. Add this code to the end of `main` from the previous step.
 
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
       ```java title="App.java"
-      Client client = OpenFeatureAPI.getInstance().getClient();
+      Client client = api.getClient();
 
       // Create evaluation context (optional)
-      EvaluationContext ctx =
-          new ImmutableContext(Map.of("userId", new Value("123")));
+      EvaluationContext ctx = new ImmutableContext(
+          "user-123", // targeting key, used to pick experiment variants
+          Map.of("d1", new Value("d1")));
 
       // Evaluate a boolean flag
-      boolean enabled = client.getBooleanValue("my-feature-flag", false, ctx);
+      boolean enabled = client.getBooleanValue("bool", false, ctx);
       System.out.println("Feature enabled: " + enabled);
 
       // Evaluate & get the entire configuration
-      System.out.println("Full config: " + provider.evaluateConfig(ctx));
+      System.out.println("Full config: " + provider.resolveAllFeatures(ctx));
+
+      api.shutdown();
       ```
   </TabItem>
-  <TabItem value="kotlin" label="Kotlin" default>
-      ```kotlin title="app/build.gradle.kts"
-      val client = OpenFeatureAPI.getInstance().client
+  <TabItem value="kotlin" label="Kotlin">
+      ```kotlin title="App.kt"
+      val client = api.client
+
       // Create evaluation context (optional)
-      val ctx = ImmutableContext(mapOf("d1" to Value(true)))
+      val ctx = ImmutableContext(
+          "user-123", // targeting key, used to pick experiment variants
+          mapOf("d1" to Value("d1")),
+      )
 
-     // Evaluate a boolean flag
-     val enabled = client.getBooleanValue("bool", false, ctx)
-     println("Feature enabled: $enabled")
+      // Evaluate a boolean flag
+      val enabled = client.getBooleanValue("bool", false, ctx)
+      println("Feature enabled: $enabled")
 
-     // Evaluate & get the entire configuration
-     println("Full config: ${provider.evaluateConfig(ctx)}")
+      // Evaluate & get the entire configuration
+      println("Full config: ${provider.resolveAllFeatures(ctx)}")
+
+      api.shutdown()
       ```
   </TabItem>
   <TabItem value="python" label="Python">
