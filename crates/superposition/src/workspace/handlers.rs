@@ -11,7 +11,7 @@ use diesel::{
     connection::SimpleConnection,
     r2d2::{ConnectionManager, PooledConnection},
 };
-use fred::{prelude::KeysInterface, types::Expiration};
+use fred::prelude::KeysInterface;
 use service_utils::{
     encryption::{
         encrypt_workspace_key, generate_encryption_key,
@@ -284,23 +284,25 @@ async fn put_workspace_in_redis(
     state: &Data<AppState>,
     schema_name: &str,
 ) {
-    let redis_pool = match &state.redis {
-        Some(pool) => pool,
+    let cache = match &state.redis {
+        Some(cache) => cache,
         None => {
             log::debug!("Redis not configured, skipping workspace cache update");
             return;
         }
     };
 
-    let key_ttl: i64 =
-        service_utils::helpers::get_from_env_or_default("REDIS_KEY_TTL", 604800);
-    let expiration = Some(Expiration::EX(key_ttl));
-
     if let Ok(serialized) = serde_json::to_string(workspace) {
-        let client = redis_pool.next_connected();
+        let client = cache.next_connected();
 
         if let Err(e) = client
-            .set::<(), &str, String>(schema_name, serialized, expiration, None, false)
+            .set::<(), &str, String>(
+                schema_name,
+                serialized,
+                Some(cache.expiration()),
+                None,
+                false,
+            )
             .await
         {
             log::warn!("Failed to update Redis cache with workspace: {}", e);

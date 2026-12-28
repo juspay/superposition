@@ -1,3 +1,4 @@
+use derive_more::Deref;
 use fred::{
     prelude::{KeysInterface, RedisClient, RedisPool},
     types::{Expiration, RedisValue},
@@ -8,7 +9,6 @@ use superposition_types::{DBConnection, result as superposition};
 
 use crate::{
     db::{PgSchemaConnectionPool, run_query},
-    helpers::get_from_env_or_default,
     service::types::SchemaName,
 };
 
@@ -23,6 +23,26 @@ pub const EXPERIMENT_GROUPS_LAST_MODIFIED_KEY_SUFFIX: &str =
 pub const EXPERIMENT_CONFIG_LAST_MODIFIED_KEY_SUFFIX: &str =
     "::experiment_config::last_modified_at";
 
+/// The Redis pool together with the TTL that applies to every key we cache.
+/// It is built once at startup and derefs to the pool, so commands can be run on it directly.
+#[derive(Clone, Deref)]
+pub struct RedisCache {
+    #[deref]
+    pool: RedisPool,
+    key_ttl: i64,
+}
+
+impl RedisCache {
+    /// `key_ttl` is in seconds
+    pub fn new(pool: RedisPool, key_ttl: i64) -> Self {
+        Self { pool, key_ttl }
+    }
+
+    pub fn expiration(&self) -> Expiration {
+        Expiration::EX(self.key_ttl)
+    }
+}
+
 /// Fetch data from Redis if available, else fall back to database call and write back to Redis
 /// if redis is disabled read from the database directly
 /// the fallback function is expected to return Result<T, diesel::error::Error>
@@ -30,19 +50,19 @@ pub const EXPERIMENT_CONFIG_LAST_MODIFIED_KEY_SUFFIX: &str =
 pub async fn read_through_cache<T>(
     key: String,
     schema_name: &SchemaName,
-    redis_pool: &Option<RedisPool>,
+    redis: &Option<RedisCache>,
     db_pool: &PgSchemaConnectionPool,
     fallback_fn: impl FnOnce(&mut DBConnection) -> superposition::DieselResult<T>,
 ) -> superposition::Result<T>
 where
     T: Serialize + DeserializeOwned,
 {
-    let Some(pool) = redis_pool else {
+    let Some(cache) = redis else {
         log::trace!("Redis pool not configured, using fallback");
         return run_query(db_pool, fallback_fn);
     };
 
-    let client = pool.next_connected();
+    let client = cache.next_connected();
 
     if let Ok(data) = get_data_from_redis(key.clone(), client).await {
         return Ok(data);
@@ -57,12 +77,11 @@ where
 
     // Best-effort writeback — don't fail the request if Redis write fails
     if let Ok(serialized) = serde_json::to_string(&data) {
-        let key_ttl: i64 = get_from_env_or_default("REDIS_KEY_TTL", 604800);
         let _ = client
             .set::<(), String, String>(
                 key,
                 serialized,
-                Some(Expiration::EX(key_ttl)),
+                Some(cache.expiration()),
                 None,
                 false,
             )
@@ -118,16 +137,32 @@ where
 }
 
 pub async fn redis_set_data<T: Send + Into<RedisValue>>(
-    pool: &RedisPool,
+    cache: &RedisCache,
     key_name: String,
     value: T,
-    expiration: Option<Expiration>,
 ) -> superposition::Result<()> {
     let key = key_name.clone();
-    pool.set::<(), String, T>(key_name, value, expiration, None, false)
+    cache
+        .set::<(), String, T>(key_name, value, Some(cache.expiration()), None, false)
         .await
         .map_err(|e| {
             log::warn!("Failed to set {} in redis: {}", key, e);
             unexpected_error!("failed to set {} in redis", key)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use fred::types::RedisConfig;
+
+    use super::*;
+
+    #[test]
+    fn cache_expires_keys_after_the_configured_ttl() {
+        // the pool is never connected, so no Redis server is needed
+        let pool = RedisPool::new(RedisConfig::default(), None, None, None, 1).unwrap();
+        let cache = RedisCache::new(pool, 120);
+
+        assert_eq!(cache.expiration(), Expiration::EX(120));
+    }
 }

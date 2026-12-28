@@ -6,14 +6,10 @@ use actix_web::{
 };
 use chrono::Utc;
 use diesel::{ExpressionMethods, QueryDsl, RunQueryDsl, SelectableHelper};
-use fred::types::Expiration;
 use serde_json::{Map, Value, json};
-use service_utils::{
-    helpers::get_from_env_or_default,
-    redis::{
-        CONFIG_KEY_SUFFIX, CONFIG_VERSION_KEY_SUFFIX, LAST_MODIFIED_KEY_SUFFIX,
-        redis_set_data,
-    },
+use service_utils::redis::{
+    CONFIG_KEY_SUFFIX, CONFIG_VERSION_KEY_SUFFIX, LAST_MODIFIED_KEY_SUFFIX,
+    redis_set_data,
 };
 use service_utils::{
     helpers::{fetch_dimensions_info_map, generate_snowflake_id},
@@ -244,15 +240,13 @@ pub async fn put_config_in_redis(
     db_conn: &mut DBConnection,
 ) -> superposition::Result<()> {
     // Only perform Redis operations if Redis is configured
-    let redis_pool = match &state.redis {
-        Some(pool) => pool,
+    let cache = match &state.redis {
+        Some(cache) => cache,
         None => {
             log::debug!("Redis not configured, skipping cache update");
             return Ok(());
         }
     };
-    let key_ttl: i64 = get_from_env_or_default("REDIS_KEY_TTL", 604800);
-    let expiration = Some(Expiration::EX(key_ttl));
     let raw_config = generate_cac(db_conn, schema_name)?;
     let parsed_config = serde_json::to_string(&raw_config).map_err(|e| {
         log::error!("failed to convert cac config to string: {}", e);
@@ -265,23 +259,16 @@ pub async fn put_config_in_redis(
     let last_modified_at_key = format!("{}{LAST_MODIFIED_KEY_SUFFIX}", **schema_name);
     let config_version_key = format!("{}{CONFIG_VERSION_KEY_SUFFIX}", **schema_name);
 
-    redis_set_data(redis_pool, config_key, parsed_config, expiration.clone()).await?;
+    redis_set_data(cache, config_key, parsed_config).await?;
 
     redis_set_data(
-        redis_pool,
+        cache,
         last_modified_at_key,
         config_version.created_at.to_rfc2822(),
-        expiration.clone(),
     )
     .await?;
 
-    redis_set_data(
-        redis_pool,
-        config_version_key,
-        config_version.id,
-        expiration,
-    )
-    .await?;
+    redis_set_data(cache, config_version_key, config_version.id).await?;
 
     Ok(())
 }

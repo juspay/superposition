@@ -197,10 +197,11 @@ async fn main() -> Result<()> {
     // --- Step 2: Register saturation observers ---
     // app_state.db_pool is PgSchemaConnectionPool (= Pool<ConnectionManager<PgConnection>>),
     // not Arc-wrapped, so we wrap it here.
-    // app_state.redis is Option<fred::clients::RedisPool>.
+    // app_state.redis is Option<RedisCache>, which derefs to the fred RedisPool.
     let redis_handle: Option<Arc<dyn RedisStats + Send + Sync>> =
-        app_state.redis.as_ref().map(|pool| {
-            Arc::new(FredPoolStats(pool.clone())) as Arc<dyn RedisStats + Send + Sync>
+        app_state.redis.as_ref().map(|cache| {
+            Arc::new(FredPoolStats((**cache).clone()))
+                as Arc<dyn RedisStats + Send + Sync>
         });
 
     if let Some(obs) = observability.as_ref() {

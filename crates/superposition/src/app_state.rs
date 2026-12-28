@@ -24,6 +24,7 @@ use service_utils::{
     helpers::{get_from_env_or_default, get_from_env_unsafe},
     kms::SecretProviderClient,
     kronos_dispatch::{SuperpositionSchemaProvider, setup_dispatcher},
+    redis::RedisCache,
     service::types::{AppEnv, AppState, ExperimentationFlags},
 };
 use snowflake::SnowflakeIdGenerator;
@@ -54,7 +55,7 @@ pub async fn get(
     let snowflake_generator = Arc::new(Mutex::new(SnowflakeIdGenerator::new(1, 1)));
 
     // Initialize Redis pool only if REDIS_URL is explicitly set (not default)
-    let redis_pool = match std::env::var("REDIS_URL") {
+    let redis = match std::env::var("REDIS_URL") {
         Ok(redis_url) if !redis_url.is_empty() => {
             let redis_pool_size = get_from_env_or_default("REDIS_POOL_SIZE", 10);
             let redis_max_attempts = get_from_env_or_default("REDIS_MAX_ATTEMPTS", 10);
@@ -62,6 +63,7 @@ pub async fn get(
                 get_from_env_or_default("REDIS_COMMAND_TIMEOUT", 300); // in ms
             let redis_connection_timeout =
                 get_from_env_or_default("REDIS_CONN_TIMEOUT", 1000); // in ms
+            let redis_key_ttl = get_from_env_or_default("REDIS_KEY_TTL", 604800); // in seconds
             let config = RedisConfig::from_url(&redis_url).unwrap_or_else(|_| {
                 panic!("Failed to create RedisConfig from url {}", redis_url)
             });
@@ -95,7 +97,7 @@ pub async fn get(
                 .await
                 .expect("Failed to connect to Redis");
 
-            Some(redis_pool)
+            Some(RedisCache::new(redis_pool, redis_key_ttl))
         }
         _ => {
             log::info!("REDIS_URL not set, Redis caching disabled");
@@ -214,7 +216,7 @@ pub async fn get(
         service_prefix,
         superposition_token,
         kronos_dispatch_token,
-        redis: redis_pool,
+        redis,
         workspace_lock_default_ttl: Duration::from_millis(workspace_lock_default_ttl_ms),
         workspace_lock_batch_ttl: Duration::from_millis(workspace_lock_batch_ttl_ms),
         http_client: reqwest::Client::new(),
