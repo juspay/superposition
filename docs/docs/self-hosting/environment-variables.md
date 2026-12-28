@@ -41,6 +41,7 @@ deployment.
 | `REDIS_POOL_SIZE` | `10` | Optional Redis pool size override. |
 | `REDIS_MAX_ATTEMPTS` | `10` | Redis reconnect attempts. |
 | `REDIS_CONN_TIMEOUT` | `1000` | Redis connect timeout in milliseconds. |
+| `REDIS_KEY_TTL` | `604800` | Expiry of cached keys in seconds. Read once at startup. |
 
 ## Kronos Webhook Delivery
 

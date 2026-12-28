@@ -9,13 +9,11 @@ use diesel::{
     pg::PgConnection,
     r2d2::{ConnectionManager, PooledConnection},
 };
-use fred::{prelude::RedisPool, types::Expiration};
 use serde_json::{Map, Value};
 use service_utils::{
-    helpers::get_from_env_or_default,
     redis::{
         EXPERIMENT_CONFIG_LAST_MODIFIED_KEY_SUFFIX, EXPERIMENTS_LAST_MODIFIED_KEY_SUFFIX,
-        EXPERIMENTS_LIST_KEY_SUFFIX, redis_set_data,
+        EXPERIMENTS_LIST_KEY_SUFFIX, RedisCache, redis_set_data,
     },
     service::types::{AppState, ExperimentationFlags, SchemaName, WorkspaceContext},
 };
@@ -852,12 +850,12 @@ pub async fn validate_change_reason_with_function(
 }
 
 pub async fn put_experiments_in_redis(
-    redis_pool: &Option<RedisPool>,
+    redis: &Option<RedisCache>,
     conn: &mut DBConnection,
     schema_name: &SchemaName,
 ) -> superposition::Result<()> {
-    let pool = match redis_pool {
-        Some(pool) => pool,
+    let cache = match redis {
+        Some(cache) => cache,
         None => {
             log::debug!("Redis not configured, skipping experiments cache update");
             return Ok(());
@@ -899,26 +897,12 @@ pub async fn put_experiments_in_redis(
     );
 
     let last_modified = last_modified.map(|dt| dt.to_rfc2822()).unwrap_or_default();
-    let key_ttl: i64 = get_from_env_or_default("REDIS_KEY_TTL", 604800);
-    let expiration = Some(Expiration::EX(key_ttl));
 
-    redis_set_data(
-        pool,
-        config_modified_at_key,
-        last_modified.clone(),
-        expiration.clone(),
-    )
-    .await?;
+    redis_set_data(cache, config_modified_at_key, last_modified.clone()).await?;
 
-    redis_set_data(
-        pool,
-        last_modified_at_key,
-        last_modified,
-        expiration.clone(),
-    )
-    .await?;
+    redis_set_data(cache, last_modified_at_key, last_modified).await?;
 
-    redis_set_data(pool, key, serialized, expiration).await?;
+    redis_set_data(cache, key, serialized).await?;
 
     log::debug!("Successfully updated experiments cache in Redis");
     Ok(())

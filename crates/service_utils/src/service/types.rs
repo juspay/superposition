@@ -20,6 +20,7 @@ use superposition_types::{User, database::models::Workspace};
 
 use crate::{
     db::{PgSchemaConnectionPool, checkout_connection},
+    redis::RedisCache,
     workspace_lock::{
         WorkspaceLockLease, WorkspaceLockRequest, acquire_workspace_lease,
         release_workspace_lease,
@@ -105,7 +106,7 @@ pub struct AppState {
     pub service_prefix: String,
     pub superposition_token: String,
     pub kronos_dispatch_token: String,
-    pub redis: Option<fred::clients::RedisPool>,
+    pub redis: Option<RedisCache>,
     pub workspace_lock_default_ttl: Duration,
     pub workspace_lock_batch_ttl: Duration,
     pub http_client: reqwest::Client,
