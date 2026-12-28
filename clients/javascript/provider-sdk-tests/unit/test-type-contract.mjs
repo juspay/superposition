@@ -6,7 +6,7 @@
  * Lives here (not next to the provider source) because the tests import the built `superposition-provider`
  * package — which pulls in the native binding — so they must run from the sdk-tests environment where
  * that package is installed, exactly like the integration harness (index.js). This one needs no live
- * server and no native call (it only constructs BaseResolutionProvider), but is kept alongside the
+ * server and no native call (it only constructs AllFeatureProvider), but is kept alongside the
  * others for a single, uniform test location.
  *
  * Run standalone (from clients/javascript/provider-sdk-tests): node unit/test-type-contract.mjs
@@ -14,10 +14,10 @@
 
 import assert from "node:assert";
 import { ErrorCode, StandardResolutionReasons } from "@openfeature/server-sdk";
-import { BaseResolutionProvider } from "superposition-provider";
+import { AllFeatureProvider } from "superposition-provider";
 
 // A provider whose "resolved config" is a fixed map, so we test extraction in isolation.
-class FakeProvider extends BaseResolutionProvider {
+class FakeProvider extends AllFeatureProvider {
     metadata = { name: "FakeProvider" };
     constructor(config) {
         super();
