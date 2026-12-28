@@ -450,6 +450,9 @@ test-kotlin-provider: provider-template
 	$(MAKE) kill
 
 test-rust-provider: provider-template
+	# Unit tests, no live server needed
+	cargo test --package superposition_provider --lib --test init_test
+	# Integration harness against the live server
 	cargo test --package superposition_provider --test integration_test -- --nocapture --ignored
 	$(MAKE) kill
 	-@pkill -f $(CARGO_TARGET_DIR)/debug/superposition
