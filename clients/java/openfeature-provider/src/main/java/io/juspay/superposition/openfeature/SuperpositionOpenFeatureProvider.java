@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
  * // Configure experimentation options
  * SuperpositionProviderOptions.ExperimentationOptions expOptions =
  * SuperpositionProviderOptions.ExperimentationOptions.builder()
- * .refreshStrategy(new RefreshStrategy.Polling(5000, 2000)) // 5s timeout, 2s interval
+ * .refreshStrategy(new RefreshStrategy.Polling(2000, 5000)) // 2s interval, 5s timeout
  * .build();
  *
  * // Configure provider options
@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  * .workspaceId("your-workspace-id")
  * .endpoint("https://api.superposition.dev")
  * .token("your-api-token")
- * .refreshStrategy(new RefreshStrategy.Polling(10000, 5000)) // 10s timeout, 5s interval
+ * .refreshStrategy(new RefreshStrategy.Polling(5000, 10000)) // 5s interval, 10s timeout
  * .experimentationOptions(expOptions)
  * .build();
  *
@@ -86,11 +86,11 @@ public class SuperpositionOpenFeatureProvider implements FeatureProvider {
     // timeoutMilliseconds now lives only on Polling/OnDemand (Watch/Manual are unbounded), so extract
     // it per-variant. This legacy provider only supports Polling/OnDemand refresh; other variants fall
     // back to a default. (Legacy path — kept compiling for its tests, not for new use.)
-    private static int refreshTimeoutOf(RefreshStrategy strategy) {
-        if (strategy instanceof RefreshStrategy.Polling p) {
+    static int refreshTimeoutOf(RefreshStrategy strategy) {
+        if (strategy instanceof RefreshStrategy.Polling p && p.getTimeoutMilliseconds() != null) {
             return p.getTimeoutMilliseconds();
         }
-        if (strategy instanceof RefreshStrategy.OnDemand o) {
+        if (strategy instanceof RefreshStrategy.OnDemand o && o.getTimeoutMilliseconds() != null) {
             return o.getTimeoutMilliseconds();
         }
         return 30000;

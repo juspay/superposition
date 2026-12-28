@@ -7,7 +7,7 @@ import dev.openfeature.sdk.Metadata;
 import dev.openfeature.sdk.ProviderEvaluation;
 import dev.openfeature.sdk.ProviderState;
 import dev.openfeature.sdk.Value;
-import io.juspay.superposition.client.SuperpositionClient;
+import io.juspay.superposition.client.SuperpositionAsyncClient;
 import io.juspay.superposition.model.ApplicableVariantsInput;
 import io.juspay.superposition.model.ApplicableVariantsOutput;
 import io.juspay.superposition.model.GetResolvedConfigWithIdentifierInput;
@@ -23,6 +23,8 @@ import io.juspay.superposition.openfeature.traits.FeatureExperimentMeta;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -39,14 +41,14 @@ import software.amazon.smithy.java.core.serde.document.Document;
  * - Local storage is not desirable
  * - The application can tolerate the HTTP round-trip latency
  *
- * Uses the Smithy-generated synchronous {@link SuperpositionClient}.
+ * Uses the Smithy-generated asynchronous {@link SuperpositionAsyncClient}.
  */
 public class SuperpositionAPIProvider implements FeatureProvider, AllFeatureProvider, FeatureExperimentMeta {
 
     private static final Logger log = LoggerFactory.getLogger(SuperpositionAPIProvider.class);
 
     private final SuperpositionOptions options;
-    private final SuperpositionClient sdk;
+    private final SuperpositionAsyncClient sdk;
     private final AtomicReference<ProviderState> state = new AtomicReference<>(ProviderState.NOT_READY);
     private volatile EvaluationContext globalContext = new ImmutableContext();
 
@@ -58,7 +60,7 @@ public class SuperpositionAPIProvider implements FeatureProvider, AllFeatureProv
     public SuperpositionAPIProvider(SuperpositionOptions options) {
         options.validate();
         this.options = options;
-        this.sdk = SuperpositionClient.builder()
+        this.sdk = SuperpositionAsyncClient.builder()
                 .endpointResolver(EndpointResolver.staticEndpoint(options.getEndpoint()))
                 .addIdentityResolver(options.getAuth().identityResolver())
                 .addInterceptor(new PrefixQueryInterceptor())
@@ -159,8 +161,15 @@ public class SuperpositionAPIProvider implements FeatureProvider, AllFeatureProv
 
         try {
             GetResolvedConfigWithIdentifierOutput output =
-                    sdk.getResolvedConfigWithIdentifier(inputBuilder.build());
+                    sdk.getResolvedConfigWithIdentifier(inputBuilder.build())
+                            .get(options.getRequestTimeoutMilliseconds(), TimeUnit.MILLISECONDS);
             return FfiUtils.resolvedConfigToJsonMap(output.config());
+        } catch (TimeoutException e) {
+            throw SuperpositionError.networkError(
+                "Timed out resolving config after " + options.getRequestTimeoutMilliseconds() + "ms", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw SuperpositionError.networkError("Interrupted while resolving config", e);
         } catch (Exception e) {
             throw SuperpositionError.networkError(
                     "Failed to get resolved config: " + e.getMessage(), e);
@@ -189,8 +198,15 @@ public class SuperpositionAPIProvider implements FeatureProvider, AllFeatureProv
         excludePrefixFilter.filter(prefixes -> !prefixes.isEmpty()).ifPresent(inputBuilder::excludePrefix);
 
         try {
-            ApplicableVariantsOutput output = sdk.applicableVariants(inputBuilder.build());
+            ApplicableVariantsOutput output = sdk.applicableVariants(inputBuilder.build())
+                    .get(options.getRequestTimeoutMilliseconds(), TimeUnit.MILLISECONDS);
             return output.data().stream().map(Variant::id).collect(Collectors.toList());
+        } catch (TimeoutException e) {
+            throw SuperpositionError.networkError(
+                "Timed out fetching applicable variants after " + options.getRequestTimeoutMilliseconds() + "ms", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw SuperpositionError.networkError("Interrupted while fetching applicable variants", e);
         } catch (Exception e) {
             throw SuperpositionError.networkError(
                     "Failed to get applicable variants: " + e.getMessage(), e);

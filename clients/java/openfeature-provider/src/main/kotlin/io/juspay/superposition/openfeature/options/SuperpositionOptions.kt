@@ -33,12 +33,14 @@ sealed interface AuthMethod {
  * @property auth How to authenticate — a bearer token or basic credentials.
  * @property orgId Organization ID within Superposition.
  * @property workspaceId Workspace ID for the configuration set.
+ * @property requestTimeoutMilliseconds Timeout for each individual request.
  */
 data class SuperpositionOptions(
     val endpoint: String,
     val auth: AuthMethod,
     val orgId: String,
     val workspaceId: String,
+    val requestTimeoutMilliseconds: Long,
 ) {
 
     /**
@@ -57,5 +59,6 @@ data class SuperpositionOptions(
         }
         check(orgId.isNotBlank()) { "orgId is required" }
         check(workspaceId.isNotBlank()) { "workspaceId is required" }
+        check(requestTimeoutMilliseconds > 0) { "requestTimeoutMilliseconds must be positive" }
     }
 }

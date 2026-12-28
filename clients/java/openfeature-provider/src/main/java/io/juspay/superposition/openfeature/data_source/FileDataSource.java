@@ -19,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import uniffi.superposition_client.MarkupFormat;
 import uniffi.superposition_client.OperationException;
 import uniffi.superposition_types.Config;
 
@@ -42,11 +43,8 @@ public class FileDataSource implements SuperpositionDataSource {
 
     private static final Logger log = LoggerFactory.getLogger(FileDataSource.class);
 
-    private static final String JSON = "json";
-    private static final String TOML = "toml";
-
     private final Path filePath;
-    private final String fileFormat;
+    private final MarkupFormat fileFormat;
 
     private final Object watcherLock = new Object();
     private final CopyOnWriteArrayList<WatchStream> subscribers = new CopyOnWriteArrayList<>();
@@ -64,7 +62,7 @@ public class FileDataSource implements SuperpositionDataSource {
         log.debug("FileDataSource initialized for {} file: {}", fileFormat, filePath);
     }
 
-    private static String formatOf(Path filePath) throws SuperpositionError {
+    private static MarkupFormat formatOf(Path filePath) throws SuperpositionError {
         String name = filePath.getFileName().toString();
         int dot = name.lastIndexOf('.');
         if (dot < 0 || dot == name.length() - 1) {
@@ -73,8 +71,8 @@ public class FileDataSource implements SuperpositionDataSource {
         }
         String extension = name.substring(dot + 1).toLowerCase(Locale.ROOT);
         return switch (extension) {
-            case JSON -> JSON;
-            case TOML -> TOML;
+            case "json" -> MarkupFormat.JSON;
+            case "toml" -> MarkupFormat.TOML;
             default -> throw SuperpositionError.dataSourceError(
                 "Unsupported file extension '" + extension + "'. Supported formats are 'json' and 'toml'.");
         };
@@ -108,7 +106,7 @@ public class FileDataSource implements SuperpositionDataSource {
                 excludePrefixFilter.orElse(null));
         } catch (OperationException e) {
             throw SuperpositionError.dataSourceError(
-                "Failed to parse " + fileFormat.toUpperCase(Locale.ROOT) + " config from "
+                "Failed to parse " + fileFormat + " config from "
                     + filePath + ": " + e.getMessage(), e);
         }
 

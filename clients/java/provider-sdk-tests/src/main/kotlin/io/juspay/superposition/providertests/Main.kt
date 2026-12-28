@@ -366,13 +366,14 @@ class Main {
      *  - LocalResolutionProvider whose HTTP primary is misconfigured, falling back to a file
      */
     private fun runProviderSuite(orgId: String, workspaceId: String) {
-        val refreshStrategy = RefreshStrategy.Polling(10000, 5000)
+        val refreshStrategy = RefreshStrategy.Polling(5000, 10000)
 
         val httpOptions = SuperpositionOptions(
             endpoint = config.endpoint,
             auth = AuthMethod.Token(config.token),
             orgId = orgId,
             workspaceId = workspaceId,
+            requestTimeoutMilliseconds = 30_000,
         )
 
         // Wrong token and workspace: every call to the primary fails, forcing the fallback.
@@ -380,7 +381,8 @@ class Main {
             endpoint = config.endpoint,
             auth = AuthMethod.Token("12345678"),
             orgId = orgId,
-            workspaceId = "workspace_id",
+            workspaceId = "wrongworkspace",
+            requestTimeoutMilliseconds = 30_000,
         )
 
         try {
@@ -564,6 +566,7 @@ class Main {
             auth = AuthMethod.Token(config.token),
             orgId = orgId,
             workspaceId = workspaceId,
+            requestTimeoutMilliseconds = 30_000,
         )
 
         try {
@@ -572,7 +575,7 @@ class Main {
                 LocalResolutionProvider(
                     HttpDataSource(httpOptions),
                     Optional.empty(),
-                    RefreshStrategy.OnDemand(3000, 300000)
+                    RefreshStrategy.OnDemand(300000, true, 3000)
                 ),
                 testExperiments = true
             )

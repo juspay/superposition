@@ -253,7 +253,7 @@ class LocalResolutionProviderTest {
     void refreshIsBoundedByTheStrategyTimeout() throws Exception {
         HangingDataSource source = new HangingDataSource();
         LocalResolutionProvider hanging = new LocalResolutionProvider(
-            source, Optional.empty(), RefreshStrategy.Manual.INSTANCE);
+            source, Optional.empty(), new RefreshStrategy.OnDemand(60_000, true, 300));
         hanging.initialize(new ImmutableContext());
 
         try {

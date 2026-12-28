@@ -13,6 +13,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.smithy.java.client.core.endpoint.EndpointResolver;
@@ -82,11 +84,15 @@ public class HttpDataSource implements SuperpositionDataSource {
         try {
             // get(), not join(): join() ignores interrupts, so a refresh past its timeout could
             // not be cancelled and would wedge the single refresh worker behind a dead request.
-            GetConfigOutput output = sdk.getConfig(inputBuilder.build()).get();
+            GetConfigOutput output = sdk.getConfig(inputBuilder.build())
+                .get(options.getRequestTimeoutMilliseconds(), TimeUnit.MILLISECONDS);
             ConfigData configData =
                 new ConfigData(FfiUtils.fromGetConfigOutput(output), output.lastModified());
             log.debug("Successfully fetched {}", configData);
             return FetchResponse.data(configData);
+        } catch (TimeoutException e) {
+            throw SuperpositionError.networkError(
+                "Timed out fetching config after " + options.getRequestTimeoutMilliseconds() + "ms", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw SuperpositionError.networkError("Interrupted while fetching config", e);
@@ -164,11 +170,15 @@ public class HttpDataSource implements SuperpositionDataSource {
 
         try {
             // get(), not join() — see fetchFilteredConfig.
-            GetExperimentConfigOutput output = sdk.getExperimentConfig(inputBuilder.build()).get();
+            GetExperimentConfigOutput output = sdk.getExperimentConfig(inputBuilder.build())
+                .get(options.getRequestTimeoutMilliseconds(), TimeUnit.MILLISECONDS);
             ExperimentData experimentData = new ExperimentData(
                 FfiUtils.fromGetExperimentConfigOutput(output), output.lastModified());
             log.debug("Successfully fetched {}", experimentData);
             return FetchResponse.data(experimentData);
+        } catch (TimeoutException e) {
+            throw SuperpositionError.networkError(
+                "Timed out fetching experiments after " + options.getRequestTimeoutMilliseconds() + "ms", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw SuperpositionError.networkError("Interrupted while fetching experiments", e);

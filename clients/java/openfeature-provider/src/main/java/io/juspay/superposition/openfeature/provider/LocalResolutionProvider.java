@@ -446,13 +446,13 @@ public class LocalResolutionProvider extends EventProvider
      * patterns need Java 21 and this module compiles at a lower source level.
      */
     private OptionalInt refreshTimeoutMs() {
+        Integer timeout = null;
         if (refreshStrategy instanceof RefreshStrategy.Polling polling) {
-            return OptionalInt.of(polling.getTimeoutMilliseconds());
+            timeout = polling.getTimeoutMilliseconds();
+        } else if (refreshStrategy instanceof RefreshStrategy.OnDemand onDemand) {
+            timeout = onDemand.getTimeoutMilliseconds();
         }
-        if (refreshStrategy instanceof RefreshStrategy.OnDemand onDemand) {
-            return OptionalInt.of(onDemand.getTimeoutMilliseconds());
-        }
-        return OptionalInt.empty();
+        return timeout == null ? OptionalInt.empty() : OptionalInt.of(timeout);
     }
 
     /**
@@ -626,43 +626,37 @@ public class LocalResolutionProvider extends EventProvider
         }
     }
 
-    /**
-     * Load the initial experiments. A source that does not support experiments simply yields none
-     * (non-fatal). But if the primary <em>does</em> support them, init must end up with experiment
-     * data — the same contract as config: try the primary, fall back to an experiment-capable
-     * fallback, and fail init if neither produces any.
-     */
+    /** Best-effort: a fetch failure is non-fatal. */
     private void loadInitialExperiments() throws SuperpositionError {
         if (!primaryDataSource.supportsExperiments()) {
             return;
         }
 
-        Optional<ExperimentData> experimentData;
+        Optional<ExperimentData> experimentData = Optional.empty();
         try {
             experimentData = primaryDataSource.fetchActiveExperiments(Optional.empty()).getData();
             log.info("LocalResolutionProvider: fetched experiments from primary source");
         } catch (SuperpositionError primaryError) {
             log.warn("LocalResolutionProvider: primary experiment fetch failed: {}",
                     primaryError.getMessage());
-            if (fallbackDataSource.isEmpty() || !fallbackDataSource.get().supportsExperiments()) {
-                throw SuperpositionError.configError(
-                        "Primary experiment fetch failed and no experiment-capable fallback configured: "
-                                + primaryError.getMessage(), primaryError);
-            }
-            try {
-                experimentData = fallbackDataSource.get().fetchActiveExperiments(Optional.empty()).getData();
-                log.info("LocalResolutionProvider: fetched experiments from fallback source");
-            } catch (SuperpositionError fallbackError) {
-                throw SuperpositionError.configError(
-                        "Both primary and fallback experiment fetch failed. Primary: "
-                                + primaryError.getMessage() + ". Fallback: " + fallbackError.getMessage(),
-                        fallbackError);
+            if (fallbackDataSource.isPresent() && fallbackDataSource.get().supportsExperiments()) {
+                try {
+                    experimentData = fallbackDataSource.get().fetchActiveExperiments(Optional.empty()).getData();
+                    log.info("LocalResolutionProvider: fetched experiments from fallback source");
+                } catch (SuperpositionError fallbackError) {
+                    log.warn("LocalResolutionProvider: fallback experiment fetch also failed ({}); "
+                            + "continuing without experiments", fallbackError.getMessage());
+                }
+            } else {
+                log.warn("LocalResolutionProvider: no experiment-capable fallback; "
+                        + "continuing without experiments");
             }
         }
 
         if (experimentData.isPresent()) {
             cacheExperiments(experimentData.get());
         }
+        experimentsCheckedAt.set(Instant.now());
     }
 
     private void cacheConfig(ConfigData configData) throws SuperpositionError {
@@ -897,7 +891,7 @@ public class LocalResolutionProvider extends EventProvider
 
         try {
             return FetchResponse.data(new ExperimentData(
-                    cache.filterExperiment(
+                    cache.filterExperimentConfig(
                             context.orElse(null), prefixFilter.orElse(null),
                             excludePrefixFilter.orElse(null), partialApply),
                     cached.getFetchedAt()));

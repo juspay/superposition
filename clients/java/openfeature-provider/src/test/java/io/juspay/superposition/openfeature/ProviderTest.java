@@ -39,7 +39,7 @@ class ProviderTest {
         .workspaceId(workspace)
         .endpoint(endpoint)
         .token(token)
-        .refreshStrategy(new RefreshStrategy.Polling(1000, 100))
+        .refreshStrategy(new RefreshStrategy.Polling(100, 1000))
         .experimentationOptions(eopts)
         .build();
     SuperpositionOpenFeatureProvider provider;

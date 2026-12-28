@@ -79,7 +79,7 @@ class OnDemandTtlTest {
     void anUnchangedConfigIsNotRefetchedWithinTheTtl(@TempDir Path dir) throws Exception {
         ServerLike source = sourceIn(dir);
         LocalResolutionProvider provider = new LocalResolutionProvider(
-            source, Optional.empty(), new RefreshStrategy.OnDemand(5_000, 60_000));
+            source, Optional.empty(), new RefreshStrategy.OnDemand(60_000, true, 5_000));
         provider.initialize(new ImmutableContext());
 
         try {
@@ -100,7 +100,7 @@ class OnDemandTtlTest {
     void theTtlStillExpiresAndA304RestartsIt(@TempDir Path dir) throws Exception {
         ServerLike source = sourceIn(dir);
         LocalResolutionProvider provider = new LocalResolutionProvider(
-            source, Optional.empty(), new RefreshStrategy.OnDemand(5_000, 100));
+            source, Optional.empty(), new RefreshStrategy.OnDemand(100, true, 5_000));
         provider.initialize(new ImmutableContext());
 
         try {

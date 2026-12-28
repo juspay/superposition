@@ -11,13 +11,13 @@ sealed interface RefreshStrategy {
     /**
      * Fetch periodically at a fixed interval, on a background task started at initialization.
      *
-     * @property timeoutMilliseconds How long a single refresh may take before it is abandoned.
      * @property intervalMilliseconds How often to poll.
+     * @property timeoutMilliseconds How long a single refresh may take before it is abandoned; unbounded if null.
      */
     data class Polling
     @JvmOverloads constructor(
-        val timeoutMilliseconds: Int,
         val intervalMilliseconds: Int,
+        val timeoutMilliseconds: Int? = null,
     ) : RefreshStrategy
 
     /**
@@ -26,15 +26,15 @@ sealed interface RefreshStrategy {
      * Keeps backend load down at the cost of a bounded amount of staleness. If a refresh fails and
      * [useStaleOnError] is set, the last known good data is served rather than failing the call.
      *
-     * @property timeoutMilliseconds How long a single refresh may take before it is abandoned.
      * @property ttlMilliseconds How long cached data stays fresh.
      * @property useStaleOnError Whether to serve stale data when a refresh fails.
+     * @property timeoutMilliseconds How long a single refresh may take before it is abandoned; unbounded if null.
      */
     data class OnDemand
     @JvmOverloads constructor(
-        val timeoutMilliseconds: Int,
         val ttlMilliseconds: Int,
         val useStaleOnError: Boolean = true,
+        val timeoutMilliseconds: Int? = null,
     ) : RefreshStrategy
 
     /**

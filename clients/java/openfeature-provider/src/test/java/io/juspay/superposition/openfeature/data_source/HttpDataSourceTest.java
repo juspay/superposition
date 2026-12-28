@@ -129,7 +129,7 @@ class HttpDataSourceTest {
 
         source = new HttpDataSource(new SuperpositionOptions(
             "http://127.0.0.1:" + server.getAddress().getPort(),
-            new AuthMethod.Token("test-token"), "localorg", "test"));
+            new AuthMethod.Token("test-token"), "localorg", "test", 30_000L));
     }
 
     @AfterEach

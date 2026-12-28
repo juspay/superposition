@@ -10,6 +10,7 @@ import io.juspay.superposition.model.GetConfigOutput
 import io.juspay.superposition.model.GetExperimentConfigOutput
 import software.amazon.smithy.java.core.serde.document.Document
 import uniffi.superposition_client.ExperimentConfig
+import uniffi.superposition_client.MarkupFormat
 import uniffi.superposition_client.OperationException
 import uniffi.superposition_client.ffiParseConfigFileWithFilters
 import uniffi.superposition_types.Config
@@ -42,7 +43,6 @@ internal object FfiUtils {
     /**
      * Parses a config file and applies dimension and prefix filters in a single FFI call.
      *
-     * @param format either `json` or `toml`
      * @param dimensionData dimension values as JSON-encoded strings; null or empty skips dimension filtering
      * @param prefix config key prefixes; null or empty skips prefix filtering
      * @param excludePrefix config key prefixes to exclude; null or empty skips prefix exclusion
@@ -51,7 +51,7 @@ internal object FfiUtils {
     @Throws(OperationException::class)
     fun parseConfigFileWithFilters(
         fileContent: String,
-        format: String,
+        format: MarkupFormat,
         dimensionData: Map<String, String>?,
         prefix: List<String>?,
         excludePrefix: List<String>?
