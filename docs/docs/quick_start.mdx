@@ -69,13 +69,16 @@ implementation("io.juspay.superposition:openfeature-provider:${VERSIONS.superpos
   <TabItem value="rust" label="Rust">
       <CodeBlock language="rust" title="Cargo.toml">
       {`[dependencies]
-open-feature = "0.2"
+open-feature = "0.2.5"
+tokio = { version = "1", features = ["full"] }
 superposition_provider = "${VERSIONS.superposition}"`}
       </CodeBlock>
   </TabItem>
 </Tabs>
 
 ### Initialize and configure the Provider
+
+These examples poll the server every 60 seconds and evaluate flags in-process. For other refresh strategies, a fallback file, or a provider that calls the server on every evaluation, see the [provider docs](./providers/openfeature/overview).
 
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
@@ -195,46 +198,40 @@ superposition_provider = "${VERSIONS.superposition}"`}
   </TabItem>
   <TabItem value="rust" label="Rust">
       ```rust title="main.rs"
+      use open_feature::{EvaluationContext, OpenFeature};
       use superposition_provider::{
-          ConfigurationOptions, SuperpositionOptions, SuperpositionProvider,
-          SuperpositionProviderOptions, RefreshStrategy, PollingStrategy
+          data_source::http::HttpDataSource, AuthMethod, LocalResolutionProvider,
+          PollingStrategy, RefreshStrategy, SuperpositionOptions,
       };
-      use open_feature::OpenFeature;
-      use tokio::time::{sleep, Duration};
 
       #[tokio::main]
       async fn main() {
-          env_logger::init();
+          let options = SuperpositionOptions::new(
+              "http://localhost:8080".to_string(),
+              AuthMethod::Token("api-token".to_string()),
+              "localorg".to_string(),
+              "test".to_string(),
+              10_000, // request timeout in milliseconds
+          )
+          .expect("valid Superposition options");
 
-          // Get the OpenFeature API singleton
+          let provider = LocalResolutionProvider::new(
+              Box::new(HttpDataSource::new(options)),
+              None, // no fallback data source
+              RefreshStrategy::Polling(PollingStrategy::new(60_000)), // poll every 60 seconds
+          );
+
+          // Register the provider and wait for it to initialize
           let mut api = OpenFeature::singleton_mut().await;
-
-          // Configure the Superposition provider
-          let options = SuperpositionProviderOptions {
-
-              endpoint: "http://localhost:8080/".to_string(),
-              token: "api-token".to_string(),
-              org_id: "localorg".to_string(),
-              workspace_id: "test".to_string(),
-              fallback_config: None,
-              evaluation_cache: None,
-              refresh_strategy: RefreshStrategy::Polling(PollingStrategy {
-                  interval: 60, // Poll every 60 seconds
-                  timeout: Some(30)
-              }),
-              experimentation_options: None // CAC only
-          };
-
-          // Set the provider
-          api.set_provider(SuperpositionProvider::new(options)).await;
-    }
+          api.set_provider(provider).await;
+      }
       ```
   </TabItem>
 </Tabs>
 
 ### Evaluate Feature Flags
 
-Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client.
+Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client. Add this code to the end of `main` from the previous step.
 
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
@@ -317,15 +314,19 @@ Once the provider is initialized, you can evaluate feature flags and configurati
   </TabItem>
   <TabItem value="rust" label="Rust">
       ```rust title="main.rs"
-      // Create a client
       let client = api.create_client();
 
-      // Wait for initialization
-      sleep(Duration::from_secs(3)).await;
+      // Create evaluation context (optional)
+      let context = EvaluationContext::default()
+          .with_targeting_key("user-123") // used to pick experiment variants
+          .with_custom_field("d1", "d1");
 
-      // Evaluate feature flags
-      let int_value = client.get_int_value("my_feature_flag", None, None).await.unwrap();
-      println!("Feature flag value: {}", int_value);
+      // Evaluate a boolean flag
+      let enabled = client
+          .get_bool_value("bool", Some(&context), None)
+          .await
+          .unwrap_or(false);
+      println!("Feature enabled: {enabled}");
       ```
   </TabItem>
 </Tabs>
