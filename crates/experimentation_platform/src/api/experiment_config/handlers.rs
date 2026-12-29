@@ -67,13 +67,14 @@ async fn get_handler(
         &state.redis,
         &state.db_pool,
         |conn| {
-            event_log::event_log
-                .filter(
-                    event_log::table_name.eq_any(["experiments", "experiment_groups"]),
-                )
-                .select(diesel::dsl::max(event_log::timestamp))
-                .schema_name(&workspace_context.schema_name)
-                .first(conn)
+            let mut last_event_at = |table: &str| {
+                event_log::event_log
+                    .filter(event_log::table_name.eq(table))
+                    .select(diesel::dsl::max(event_log::timestamp))
+                    .schema_name(&workspace_context.schema_name)
+                    .first::<Option<DateTime<Utc>>>(conn)
+            };
+            Ok(last_event_at("experiments")?.max(last_event_at("experiment_groups")?))
         },
     )
     .await?;
