@@ -108,9 +108,10 @@ CREATE TABLE IF NOT EXISTS {replaceme}.event_log (
 --
 CREATE INDEX IF NOT EXISTS event_log_action_index ON ONLY {replaceme}.event_log USING btree (action) INCLUDE ("timestamp", table_name);
 --
--- Name: event_log_table_name_index; Type: INDEX; Schema: {replaceme}; Owner: -
+-- Name: event_log_table_name_timestamp_index; Type: INDEX; Schema: {replaceme}; Owner: -
 --
-CREATE INDEX IF NOT EXISTS event_log_table_name_index ON ONLY {replaceme}.event_log USING btree (table_name) INCLUDE (action, "timestamp");
+CREATE INDEX IF NOT EXISTS event_log_table_name_timestamp_index ON {replaceme}.event_log USING btree (table_name, "timestamp");
+DROP INDEX IF EXISTS {replaceme}.event_log_table_name_index;
 --
 -- Name: event_log_timestamp_index; Type: INDEX; Schema: {replaceme}; Owner: -
 --
@@ -298,6 +299,7 @@ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 CREATE INDEX IF NOT EXISTS config_verions_tags_index ON {replaceme}.config_versions USING gin(tags);
 CREATE INDEX IF NOT EXISTS config_versions_id_index ON {replaceme}.config_versions(id);
+CREATE INDEX IF NOT EXISTS config_versions_created_at_index ON {replaceme}.config_versions(created_at);
 -- Your SQL goes here
 CREATE TABLE IF NOT EXISTS {replaceme}.type_templates (
     type_name TEXT PRIMARY KEY,

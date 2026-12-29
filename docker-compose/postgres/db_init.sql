@@ -170,9 +170,9 @@ CREATE TABLE IF NOT EXISTS localorg_test.event_log (
 --
 CREATE INDEX IF NOT EXISTS event_log_action_index ON ONLY localorg_test.event_log USING btree (action) INCLUDE ("timestamp", table_name);
 --
--- Name: event_log_table_name_index; Type: INDEX; Schema: localorg_test; Owner: -
+-- Name: event_log_table_name_timestamp_index; Type: INDEX; Schema: localorg_test; Owner: -
 --
-CREATE INDEX IF NOT EXISTS event_log_table_name_index ON ONLY localorg_test.event_log USING btree (table_name) INCLUDE (action, "timestamp");
+CREATE INDEX IF NOT EXISTS event_log_table_name_timestamp_index ON localorg_test.event_log USING btree (table_name, "timestamp");
 --
 -- Name: event_log_timestamp_index; Type: INDEX; Schema: localorg_test; Owner: -
 --
@@ -313,6 +313,7 @@ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 CREATE INDEX IF NOT EXISTS config_verions_tags_index ON localorg_test.config_versions USING gin(tags);
 CREATE INDEX IF NOT EXISTS config_versions_id_index ON localorg_test.config_versions(id);
+CREATE INDEX IF NOT EXISTS config_versions_created_at_index ON localorg_test.config_versions(created_at);
 -- Your SQL goes here
 CREATE TABLE IF NOT EXISTS localorg_test.type_templates (
     type_name TEXT PRIMARY KEY,
@@ -610,9 +611,9 @@ CREATE TABLE IF NOT EXISTS localorg_dev.event_log (
 --
 CREATE INDEX IF NOT EXISTS event_log_action_index ON ONLY localorg_dev.event_log USING btree (action) INCLUDE ("timestamp", table_name);
 --
--- Name: event_log_table_name_index; Type: INDEX; Schema: localorg_dev; Owner: -
+-- Name: event_log_table_name_timestamp_index; Type: INDEX; Schema: localorg_dev; Owner: -
 --
-CREATE INDEX IF NOT EXISTS event_log_table_name_index ON ONLY localorg_dev.event_log USING btree (table_name) INCLUDE (action, "timestamp");
+CREATE INDEX IF NOT EXISTS event_log_table_name_timestamp_index ON localorg_dev.event_log USING btree (table_name, "timestamp");
 --
 -- Name: event_log_timestamp_index; Type: INDEX; Schema: localorg_dev; Owner: -
 --
@@ -752,6 +753,7 @@ created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 CREATE INDEX IF NOT EXISTS config_verions_tags_index ON localorg_dev.config_versions USING gin(tags);
 CREATE INDEX IF NOT EXISTS config_versions_id_index ON localorg_dev.config_versions(id);
+CREATE INDEX IF NOT EXISTS config_versions_created_at_index ON localorg_dev.config_versions(created_at);
 -- Your SQL goes here
 CREATE TABLE IF NOT EXISTS localorg_dev.type_templates (
     type_name TEXT PRIMARY KEY,
