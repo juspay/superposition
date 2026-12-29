@@ -63,7 +63,7 @@ implementation("io.juspay.superposition:openfeature-provider:${VERSIONS.superpos
   </TabItem>
   <TabItem value="javascript" label="JavaScript">
       ```bash
-      npm install superposition-provider
+      npm install @openfeature/server-sdk superposition-provider
       ```
   </TabItem>
   <TabItem value="rust" label="Rust">
@@ -76,6 +76,8 @@ superposition_provider = "${VERSIONS.superposition}"`}
 </Tabs>
 
 ### Initialize and configure the Provider
+
+These examples poll the server every 60 seconds and evaluate flags in-process. For other refresh strategies, a fallback file, or a provider that calls the server on every evaluation, see the [provider docs](./providers/openfeature/overview).
 
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
@@ -175,22 +177,32 @@ superposition_provider = "${VERSIONS.superposition}"`}
   </TabItem>
   <TabItem value="javascript" label="JavaScript">
       ```js title="index.js"
-        import { OpenFeature } from '@openfeature/server-sdk';
-        import { SuperpositionProvider } from 'superposition-provider';
+      import { OpenFeature } from "@openfeature/server-sdk";
+      import {
+          AuthMethod,
+          HttpDataSource,
+          LocalResolutionProvider,
+          RefreshStrategy,
+      } from "superposition-provider";
 
-        // create a simple configuration object, for all options check the provider documentation
-        const config = {
-          endpoint: "http://localhost:8080",
-          token: "api-token",
-          org_id: "localorg",
-          workspace_id: "test",
-        };
-        const provider = new SuperpositionProvider(config);
-        console.log("Provider created successfully");
+      async function main() {
+          const provider = new LocalResolutionProvider(
+              new HttpDataSource({
+                  endpoint: "http://localhost:8080",
+                  auth: AuthMethod.token("api-token"),
+                  orgId: "localorg",
+                  workspaceId: "test",
+                  requestTimeoutMilliseconds: 10_000,
+              }),
+              undefined, // no fallback data source
+              RefreshStrategy.polling(60_000), // poll every 60 seconds
+          );
 
-        // Initialize the provider
-        await OpenFeature.setProviderAndWait(provider);
-        console.log("Provider initialized successfully");
+          // Register the provider and wait for it to initialize
+          await OpenFeature.setProviderAndWait(provider);
+      }
+
+      main().catch(console.error);
       ```
   </TabItem>
   <TabItem value="rust" label="Rust">
@@ -234,7 +246,7 @@ superposition_provider = "${VERSIONS.superposition}"`}
 
 ### Evaluate Feature Flags
 
-Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client.
+Once the provider is initialized, you can evaluate feature flags and configurations using the OpenFeature client. Add this code to the end of `main` from the previous step.
 
 <Tabs groupId="languages">
   <TabItem value="java" label="Java" default>
@@ -291,28 +303,20 @@ Once the provider is initialized, you can evaluate feature flags and configurati
   <TabItem value="javascript" label="JavaScript">
       ```js title="index.js"
       const client = OpenFeature.getClient();
+
       const context = {
-        d1: "d1",
+          targetingKey: "user-123", // used to pick experiment variants
+          d1: "d1",
       };
 
-      console.log("Testing feature flags...");
+      // Evaluate a boolean flag
+      const enabled = await client.getBooleanValue("bool", false, context);
+      console.log("Feature enabled:", enabled);
 
-      const boolValue = await client.getBooleanValue("bool", false, context);
-      console.log("Boolean flag 'bool':", boolValue);
+      // Evaluate & get the entire configuration
+      console.log("Full config:", await provider.resolveAllFeatures(context));
 
-      const stringValue = await client.getStringValue(
-        "string",
-        "default",
-        context,
-      );
-      console.log("String flag 'string':", stringValue);
-
-      const numberValue = await client.getNumberValue("number_key", 0, context);
-      console.log("Number flag 'number_key':", numberValue);
-
-      // Test resolving all config
-      const allConfig = await provider.resolveAllConfigDetails({}, context);
-      console.log("All config:", allConfig);
+      await OpenFeature.close();
       ```
   </TabItem>
   <TabItem value="rust" label="Rust">

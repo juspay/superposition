@@ -135,7 +135,10 @@ function testWithExternalFile(): boolean | null {
     try {
         const resolver = new NativeResolver();
         const tomlContent = fs.readFileSync(exampleFile, "utf8");
-        const result = resolver.parseConfigFileWithFilters(tomlContent, MarkupFormat.TOML);
+        const result = resolver.parseConfigFileWithFilters(
+            tomlContent,
+            MarkupFormat.TOML,
+        );
 
         console.log("\n✓ Successfully parsed external TOML file!");
         console.log("\nParsed configuration summary:");
@@ -181,7 +184,10 @@ function testErrorHandling(): void {
         console.log("-".repeat(50));
 
         try {
-            resolver.parseConfigFileWithFilters(testCase.toml, MarkupFormat.TOML);
+            resolver.parseConfigFileWithFilters(
+                testCase.toml,
+                MarkupFormat.TOML,
+            );
             console.log("✗ Expected error but parsing succeeded!");
         } catch (error: any) {
             console.log(`✓ Correctly caught error: ${error.constructor.name}`);
