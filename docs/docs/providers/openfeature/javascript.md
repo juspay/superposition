@@ -241,14 +241,16 @@ Both providers can also resolve every feature in one call. This calls the provid
 const allFeatures = await provider.resolveAllFeatures(context);
 ```
 
-## ES Modules Setup
+## ES Modules and CommonJS
 
-Make sure your project uses ES modules. Add this to your `package.json`:
+The package works with both `import` and `require`, and includes TypeScript types for each:
 
-```json
-{
-  "type": "module"
-}
+```javascript
+// ES modules
+import { LocalResolutionProvider } from "superposition-provider";
+
+// CommonJS
+const { LocalResolutionProvider } = require("superposition-provider");
 ```
 
 ## Dependencies
