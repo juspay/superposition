@@ -18,6 +18,7 @@ import {
   CreateOrganisationCommand,
 } from "superposition-sdk";
 import assert from "assert";
+import { fileURLToPath } from "node:url";
 
 const WORKSPACE_ID = "jsprovidertest";
 
@@ -579,7 +580,7 @@ async function runDemo(org_id, workspace_id) {
       "LocalResolutionProvider with failing HTTP primary and file fallback",
       new LocalResolutionProvider(
         new HttpDataSource(wrongOptions),
-        new FileDataSource("config.toml"),
+        new FileDataSource(fileURLToPath(new URL("config.toml", import.meta.url))),
         RefreshStrategy.polling(10000)
       ),
       false
